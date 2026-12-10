@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { KaratekaTemplate } from './karateka.js';
+import { KaratekaTemplate, TEAM_COLORS } from './karateka.js';
+import { ComicFxSystem } from './comicFx.js';
 import './style.css';
 
 const canvas = document.getElementById('scene-canvas');
@@ -145,6 +146,9 @@ floor.position.y = 0;
 floor.receiveShadow = true;
 scene.add(floor);
 
+const comicFx = new ComicFxSystem(scene);
+const fxPosTmp = new THREE.Vector3();
+
 // ---------------------------------------------------------------------------
 // 20-Pair Autonomous & Click-Interactive Combat Crowd
 // ---------------------------------------------------------------------------
@@ -229,6 +233,7 @@ class PairMatch {
 
   resolveHit(attacker, defender, attackAnim) {
     defender.hp = Math.max(0, defender.hp - 1);
+    const isKo = defender.hp === 0;
 
     // Subtle lunge + knockback keeping giant heads safely apart
     attacker.targetX = attacker.side * (PAIR_HALF_DIST - 0.08);
@@ -237,13 +242,20 @@ class PairMatch {
     attacker.instance.playAnimation(attackAnim, { fadeDuration: 0.12 });
 
     this.schedule(() => {
-      const reactAnim = defender.hp === 0
+      const reactAnim = isKo
         ? 'hit_damage'
         : (Math.random() < 0.72 ? 'hit_damage' : 'shock');
       defender.instance.playAnimation(reactAnim, { fadeDuration: 0.08 });
+
+      // Spawn cute 1950s retro comic burst (IPPON! / WAZA-ARI! / YUKO! / POW! / KIAI!) + sparkles
+      fxPosTmp.copy(this.group.position);
+      comicFx.spawnImpact(fxPosTmp, {
+        isKo,
+        teamColor: TEAM_COLORS[attacker.instance.team] ?? TEAM_COLORS.red,
+      });
     }, 200);
 
-    if (defender.hp === 0) {
+    if (isKo) {
       this.matchOver = true;
       this.schedule(() => {
         attacker.targetX = attacker.side * PAIR_HALF_DIST;
@@ -302,6 +314,13 @@ class PairMatch {
         initiator.instance.playAnimation(pick(ATTACK_MOVES), { fadeDuration: 0.12 });
         opponent.instance.playAnimation(defMove, { fadeDuration: 0.10 });
 
+        if (defMove === 'block' || defMove === 'dodge') {
+          this.schedule(() => {
+            fxPosTmp.copy(this.group.position);
+            comicFx.spawnDefense(fxPosTmp, defMove);
+          }, 190);
+        }
+
         this.schedule(() => {
           initiator.targetX = initiator.side * PAIR_HALF_DIST;
           opponent.targetX = opponent.side * PAIR_HALF_DIST;
@@ -328,6 +347,13 @@ class PairMatch {
         initiator.targetX = initiator.side * (PAIR_HALF_DIST + (defMove === 'dodge' ? 0.12 : 0.04));
         opponent.instance.playAnimation(pick(ATTACK_MOVES), { fadeDuration: 0.12 });
         initiator.instance.playAnimation(defMove, { fadeDuration: 0.10 });
+
+        if (defMove === 'block' || defMove === 'dodge') {
+          this.schedule(() => {
+            fxPosTmp.copy(this.group.position);
+            comicFx.spawnDefense(fxPosTmp, defMove);
+          }, 190);
+        }
 
         this.schedule(() => {
           initiator.targetX = initiator.side * PAIR_HALF_DIST;
@@ -520,6 +546,7 @@ function animate() {
   for (const p of pairs) {
     p.update(dt);
   }
+  comicFx.update(dt);
 
   controls.update();
 
