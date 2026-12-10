@@ -38,6 +38,11 @@ export class KaratekaTemplate {
       for (const mat of mats) {
         if (mat.name === 'Mat_TeamColor' && !this.baseTeamMaterial) {
           this.baseTeamMaterial = mat;
+        } else if (mat.name === 'Mat_GiWhite') {
+          mat.roughness = 1.0;
+          mat.metalness = 0.0;
+          mat.emissive.setHex(0xffffff);
+          mat.emissiveIntensity = 0.16;
         } else if (mat.name === 'Mat_Face' && !this.baseFaceMaterial) {
           this.baseFaceMaterial = mat;
           if (mat.map) {
@@ -73,8 +78,11 @@ export class KaratekaTemplate {
     if (!this.teamMaterialCache.has(hex)) {
       const mat = this.baseTeamMaterial.clone();
       mat.color.setHex(hex);
-      mat.roughness = 0.90;
+      mat.roughness = 1.0;
       mat.metalness = 0.0;
+      // Soft self-illumination for a bright, near-unlit matte chibi finish
+      mat.emissive.setHex(hex);
+      mat.emissiveIntensity = 0.22;
       this.teamMaterialCache.set(hex, mat);
     }
     return this.teamMaterialCache.get(hex);
@@ -84,8 +92,10 @@ export class KaratekaTemplate {
     const mat = this.baseFaceMaterial.clone();
     // Reuse the exact same GPU texture from the template
     mat.map = this.baseFaceMaterial.map;
-    mat.roughness = 0.92;
+    mat.roughness = 1.0;
     mat.metalness = 0.0;
+    mat.emissive.setHex(0x000000);
+    mat.emissiveIntensity = 0.0;
     mat.transparent = true;
     mat.depthWrite = false;
     mat.alphaTest = 0.02;

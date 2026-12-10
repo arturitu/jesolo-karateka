@@ -13,9 +13,9 @@ from PIL import Image
 CELL_SIZE = 512  # 2048x2048 total atlas (2x larger than 1024x1024)
 GRID_COLS = 4
 GRID_ROWS = 4
-SAFE_MARGIN = 22  # Transparent padding around each 512x512 cell
+SAFE_MARGIN = 14  # Clean transparent padding around each 512x512 cell
 MAX_CONTENT = CELL_SIZE - SAFE_MARGIN * 2
-BASE_BOOST = 1.42  # Enlarges facial features relative to the original 256px cell
+BASE_BOOST = 1.65  # Bold, oversized chibi facial features
 
 
 def prepare_expressions(

@@ -36,118 +36,167 @@ const animDrawer = document.getElementById('anim-drawer');
 const animGrid = document.getElementById('anim-grid');
 const targetToggle = document.getElementById('target-toggle');
 
-// Scene & Renderer
+// Scene & Renderer (Bright Daytime Sky + Concrete Floor)
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x121826);
-scene.fog = new THREE.Fog(0x121826, 9, 22);
+scene.background = new THREE.Color(0xcce6ff);
+scene.fog = new THREE.Fog(0xdceeff, 14, 34);
 
-const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 60);
-camera.position.set(0, 2.05, 4.75);
+const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 80);
+camera.position.set(0, 1.85, 4.55);
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMapping = THREE.NoToneMapping;
 
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
-controls.target.set(0, 0.85, 0);
+controls.target.set(0, 0.78, 0);
 controls.minDistance = 2.0;
 controls.maxDistance = 10.0;
 controls.maxPolarAngle = Math.PI * 0.49;
 
-// Studio / Dojo Lighting
-const hemiLight = new THREE.HemisphereLight(0xf6f9ff, 0x263149, 1.15);
+// Daytime Sky Gradient Dome
+function buildDaySkyDome() {
+  const skyGeo = new THREE.SphereGeometry(42, 32, 20);
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: {
+      uTopColor: { value: new THREE.Color(0x5ca9f5) },
+      uMidColor: { value: new THREE.Color(0xb7defc) },
+      uHorizonColor: { value: new THREE.Color(0xeef6ff) },
+    },
+    vertexShader: `
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uTopColor;
+      uniform vec3 uMidColor;
+      uniform vec3 uHorizonColor;
+      varying vec3 vWorldPos;
+      void main() {
+        float h = clamp(normalize(vWorldPos).y, 0.0, 1.0);
+        vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.28, h));
+        col = mix(col, uTopColor, smoothstep(0.22, 0.85, h));
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  scene.add(new THREE.Mesh(skyGeo, skyMat));
+}
+buildDaySkyDome();
+
+// Bright, near-unlit daytime illumination (soft ambient fill + gentle overhead shadow)
+const ambientLight = new THREE.AmbientLight(0xffffff, 1.55);
+scene.add(ambientLight);
+
+const hemiLight = new THREE.HemisphereLight(0xf4f9ff, 0xd8dce0, 0.95);
 scene.add(hemiLight);
 
-const keyLight = new THREE.DirectionalLight(0xfff7eb, 2.0);
-keyLight.position.set(3.5, 6.2, 4.2);
-keyLight.castShadow = true;
-keyLight.shadow.mapSize.set(2048, 2048);
-keyLight.shadow.camera.near = 1;
-keyLight.shadow.camera.far = 16;
-keyLight.shadow.camera.left = -3.8;
-keyLight.shadow.camera.right = 3.8;
-keyLight.shadow.camera.top = 3.8;
-keyLight.shadow.camera.bottom = -3.8;
-keyLight.shadow.bias = -0.0005;
-scene.add(keyLight);
+const sunLight = new THREE.DirectionalLight(0xfffdf8, 0.85);
+sunLight.position.set(3.2, 7.0, 3.8);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 1;
+sunLight.shadow.camera.far = 18;
+sunLight.shadow.camera.left = -4.0;
+sunLight.shadow.camera.right = 4.0;
+sunLight.shadow.camera.top = 4.0;
+sunLight.shadow.camera.bottom = -4.0;
+sunLight.shadow.bias = -0.0005;
+sunLight.shadow.radius = 4;
+scene.add(sunLight);
 
-const rimLight = new THREE.DirectionalLight(0x7eb6ff, 0.9);
-rimLight.position.set(-4.0, 3.2, -3.5);
-scene.add(rimLight);
+// Procedural architectural concrete texture
+function createConcreteTexture() {
+  const size = 512;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
 
-// Tatami Competition Arena
-function buildTatamiArena() {
+  ctx.fillStyle = '#c8cdd3';
+  ctx.fillRect(0, 0, size, size);
+
+  // Subtle cement speckle & aggregate grain
+  for (let i = 0; i < 6000; i++) {
+    const x = Math.random() * size;
+    const y = Math.random() * size;
+    const r = Math.random() * 2.2 + 0.4;
+    const v = 184 + Math.floor(Math.random() * 34);
+    ctx.fillStyle = `rgba(${v},${v + 2},${v + 5},0.22)`;
+    ctx.fillRect(x, y, r, r);
+  }
+
+  // Subtle concrete slab seam lines
+  ctx.strokeStyle = 'rgba(130, 138, 148, 0.18)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, size - 2, size - 2);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(16, 16);
+  return tex;
+}
+
+// Concrete Ground + Subtle Painted Red/Blue Court Rings
+function buildConcreteArena() {
   const group = new THREE.Group();
 
-  // Outer floor
-  const floorGeo = new THREE.CircleGeometry(14, 48);
-  const floorMat = new THREE.MeshStandardMaterial({
-    color: 0x161d2d,
-    roughness: 0.92,
-    metalness: 0.05,
+  const concreteMat = new THREE.MeshStandardMaterial({
+    map: createConcreteTexture(),
+    color: 0xd6dbe0,
+    roughness: 0.96,
+    metalness: 0.0,
   });
-  const floor = new THREE.Mesh(floorGeo, floorMat);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(36, 64), concreteMat);
   floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -0.04;
+  floor.position.y = 0;
   floor.receiveShadow = true;
   group.add(floor);
 
-  // Raised competition tatami mat
-  const matBase = new THREE.Mesh(
-    new THREE.BoxGeometry(5.2, 0.08, 3.6),
-    new THREE.MeshStandardMaterial({ color: 0x273552, roughness: 0.82 }),
-  );
-  matBase.position.y = -0.04;
-  matBase.receiveShadow = true;
-  group.add(matBase);
-
-  // Inner blue/neutral competition surface
-  const innerMat = new THREE.Mesh(
-    new THREE.PlaneGeometry(4.4, 2.9),
-    new THREE.MeshStandardMaterial({ color: 0x2f4163, roughness: 0.85 }),
-  );
-  innerMat.rotation.x = -Math.PI / 2;
-  innerMat.position.y = 0.002;
-  innerMat.receiveShadow = true;
-  group.add(innerMat);
-
-  // Red & Blue corner indicator rings beneath each karateka
+  // Subtle painted Red & Blue corner rings on the cement floor
   const redRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.42, 0.50, 36),
-    new THREE.MeshBasicMaterial({ color: 0xef3333, transparent: true, opacity: 0.65 }),
+    new THREE.RingGeometry(0.42, 0.49, 40),
+    new THREE.MeshBasicMaterial({ color: 0xef3333, transparent: true, opacity: 0.55 }),
   );
   redRing.rotation.x = -Math.PI / 2;
-  redRing.position.set(-0.92, 0.004, 0);
+  redRing.position.set(-0.92, 0.003, 0);
   group.add(redRing);
 
   const blueRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.42, 0.50, 36),
-    new THREE.MeshBasicMaterial({ color: 0x2974ff, transparent: true, opacity: 0.65 }),
+    new THREE.RingGeometry(0.42, 0.49, 40),
+    new THREE.MeshBasicMaterial({ color: 0x2974ff, transparent: true, opacity: 0.55 }),
   );
   blueRing.rotation.x = -Math.PI / 2;
-  blueRing.position.set(0.92, 0.004, 0);
+  blueRing.position.set(0.92, 0.003, 0);
   group.add(blueRing);
 
-  // Center divider line
+  // Subtle painted center court line
   const centerLine = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.03, 2.6),
-    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.14 }),
+    new THREE.PlaneGeometry(0.03, 2.8),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45 }),
   );
   centerLine.rotation.x = -Math.PI / 2;
-  centerLine.position.y = 0.003;
+  centerLine.position.y = 0.002;
   group.add(centerLine);
 
   scene.add(group);
   return { redRing, blueRing };
 }
 
-const arena = buildTatamiArena();
+const arena = buildConcreteArena();
 
 // App state
 let redFighter = null;

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """
-Chibi karateka 3D mesh & 15-bone skeleton generator:
-- Continuous, watertight, all-quad Catmull-Clark subdivided pure-white karate gi body
-  (compact chibi torso, flared gi skirt, sculpted white V-neck lapels, short sleeves & legs)
-  with ZERO grey zones or neck bridge.
-- Independent perfectly spherical matte chibi head + large 2x curved expression patch.
-- Bigger, simpler, rounded independent karate mitts (guantillas) and foot pads (patucos).
-- Lovingly sculpted karate belt (obi): snug waist wrap + continuous central knot and
-  gracefully curved, naturally draping belt tails.
+Exaggerated super-deformed chibi karateka 3D mesh & 15-bone skeleton generator:
+- Exaggerated chibi proportions: huge perfectly spherical matte head (~62% of total height)
+  resting freely on a compact, stout pure-white karate gi body.
+- Extra-large curved facial expression patch (74° x 66°) hugging the spherical head.
+- Clean, continuous, watertight Catmull-Clark subdivided pure-white gi body with a
+  smooth, rounded pelvis/glutes -> upper-thigh junction (no pinching or harsh creases).
+- Big, simple, rounded independent karate mitts (guantillas) and booties (patucos).
+- Lovingly sculpted obi belt: snug waist wrap + continuous central knot and gracefully
+  curved hanging tails draping over the flared gi skirt.
 """
 
 from __future__ import annotations
@@ -34,33 +35,29 @@ BONE_THIGH_R = 12
 BONE_SHIN_R = 13
 BONE_BELT_TAILS = 14
 
-# Compact chibi skeleton (head ~53% of total height)
+# Exaggerated chibi skeleton (body height ~0.60, huge round head diameter 0.92 -> ~62% head!)
 BONES: List[Tuple[str, Optional[int], Tuple[float, float, float]]] = [
     ("Root", None, (0.0, 0.0, 0.0)),
-    ("Hips", BONE_ROOT, (0.0, 0.39, 0.0)),
-    ("Spine", BONE_HIPS, (0.0, 0.52, 0.0)),
-    ("Head", BONE_SPINE, (0.0, 0.73, 0.0)),
-    ("ShoulderL", BONE_SPINE, (0.16, 0.65, 0.0)),
-    ("ArmL", BONE_SHOULDER_L, (0.23, 0.63, 0.0)),
-    ("ForearmL", BONE_ARM_L, (0.33, 0.53, 0.02)),
-    ("ShoulderR", BONE_SPINE, (-0.16, 0.65, 0.0)),
-    ("ArmR", BONE_SHOULDER_R, (-0.23, 0.63, 0.0)),
-    ("ForearmR", BONE_ARM_R, (-0.33, 0.53, 0.02)),
-    ("ThighL", BONE_HIPS, (0.11, 0.35, 0.0)),
-    ("ShinL", BONE_THIGH_L, (0.125, 0.18, 0.0)),
-    ("ThighR", BONE_HIPS, (-0.11, 0.35, 0.0)),
-    ("ShinR", BONE_THIGH_R, (-0.125, 0.18, 0.0)),
-    ("BeltTails", BONE_HIPS, (0.0, 0.435, 0.185)),
+    ("Hips", BONE_ROOT, (0.0, 0.32, 0.0)),
+    ("Spine", BONE_HIPS, (0.0, 0.43, 0.0)),
+    ("Head", BONE_SPINE, (0.0, 0.59, 0.0)),
+    ("ShoulderL", BONE_SPINE, (0.15, 0.53, 0.0)),
+    ("ArmL", BONE_SHOULDER_L, (0.21, 0.51, 0.0)),
+    ("ForearmL", BONE_ARM_L, (0.29, 0.43, 0.02)),
+    ("ShoulderR", BONE_SPINE, (-0.15, 0.53, 0.0)),
+    ("ArmR", BONE_SHOULDER_R, (-0.21, 0.51, 0.0)),
+    ("ForearmR", BONE_ARM_R, (-0.29, 0.43, 0.02)),
+    ("ThighL", BONE_HIPS, (0.105, 0.28, 0.0)),
+    ("ShinL", BONE_THIGH_L, (0.120, 0.15, 0.0)),
+    ("ThighR", BONE_HIPS, (-0.105, 0.28, 0.0)),
+    ("ShinR", BONE_THIGH_R, (-0.120, 0.15, 0.0)),
+    ("BeltTails", BONE_HIPS, (0.0, 0.365, 0.185)),
 ]
 
 
 # ---------------------------------------------------------------------------
 # Vector & Skin Weight Helpers
 # ---------------------------------------------------------------------------
-
-def _v_add(a, b):
-    return (a[0] + b[0], a[1] + b[1], a[2] + b[2])
-
 
 def _v_sub(a, b):
     return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
@@ -281,29 +278,38 @@ class QuadMesh:
 
 
 # ---------------------------------------------------------------------------
-# 1. Continuous Pure-White Chibi Karate Gi Body (Torso + Arms + Legs)
+# 1. Continuous Pure-White Exaggerated Chibi Gi Body (Clean Pelvis -> Legs!)
 # ---------------------------------------------------------------------------
 
 def _oct_ring_positions(
     y: float,
     rx: float,
     rz: float,
+    back_z_extra: float = 0.0,
     front_z_inset: float = 0.0,
-    x_front_ratio: float = 0.45,
-    z_side_ratio: float = 0.46,
+    x_front_ratio: float = 0.36,
+    z_side_ratio: float = 0.50,
+    crotch_drop: float = 0.0,
 ) -> List[Tuple[float, float, float]]:
+    """
+    8-vertex octagonal ring with optional rounded glute fullness (back_z_extra)
+    and gentle crotch arch (crotch_drop on center vertices 0,1,4,5) so the
+    pelvis/butt flows organically into both legs with zero pinching.
+    """
     xf = rx * x_front_ratio
     zs = rz * z_side_ratio
     zf = rz - front_z_inset
+    zb = rz + back_z_extra
+    yc = y - crotch_drop
     return [
-        (-xf, y, zf),
-        (xf, y, zf),
-        (rx, y, zs),
-        (rx, y, -zs),
-        (xf, y, -rz),
-        (-xf, y, -rz),
-        (-rx, y, -zs),
-        (-rx, y, zs),
+        (-xf, yc, zf),      # 0: Front-Right (inner)
+        (xf, yc, zf),       # 1: Front-Left  (inner)
+        (rx, y, zs),        # 2: Side-Left-Front
+        (rx, y, -zs),       # 3: Side-Left-Back
+        (xf, yc, -zb),      # 4: Back-Left   (inner glute)
+        (-xf, yc, -zb),     # 5: Back-Right  (inner glute)
+        (-rx, y, -zs),      # 6: Side-Right-Back
+        (-rx, y, zs),       # 7: Side-Right-Front
     ]
 
 
@@ -324,37 +330,57 @@ def _extrude_loop(
 
 def _build_continuous_chibi_gi_body() -> QuadMesh:
     """
-    Single continuous watertight pure-white chibi gi body:
-    flared gi skirt -> cinched waist -> compact chest with soft white V-collar fold
-    -> short chunky sleeves (extrusions) -> short chunky trousers (extrusions).
-    Zero grey areas and zero neck mesh (head sits freely on top).
+    Compact, stout, pure-white chibi gi body with a cleanly rounded pelvis/butt
+    transitioning smoothly into short stubby legs and short stubby sleeves.
     """
     mesh = QuadMesh()
 
-    ring_specs = [
-        # (y, rx, rz, front_inset, weights)
-        # 0: Flared cute gi skirt bottom
-        (0.32, 0.258, 0.195, 0.00, {BONE_HIPS: 1.0}),
-        # 1: Lower waist under belt
-        (0.39, 0.228, 0.172, 0.00, {BONE_HIPS: 0.90, BONE_SPINE: 0.10}),
-        # 2: Waist center (tucked slightly under the separate obi belt)
-        (0.45, 0.205, 0.158, 0.00, {BONE_HIPS: 0.65, BONE_SPINE: 0.35}),
+    # Pelvis vertices get per-side hip/thigh blending so glutes never pinch when legs bend!
+    def pelvis_ring_weights(i: int, thigh_w: float) -> Dict[int, float]:
+        hips_w = 1.0 - thigh_w
+        if i in (1, 2, 3, 4):
+            return {BONE_HIPS: hips_w, BONE_THIGH_L: thigh_w}
+        return {BONE_HIPS: hips_w, BONE_THIGH_R: thigh_w}
+
+    # Ring 0: Lower rounded pelvis / glutes (gentle crotch arch + smooth fullness in back)
+    r0_pts = _oct_ring_positions(
+        y=0.255, rx=0.228, rz=0.168,
+        back_z_extra=0.018,
+        x_front_ratio=0.18,   # Narrow clean crotch bridge so inner thighs sit naturally close
+        z_side_ratio=0.52,
+        crotch_drop=0.015,
+    )
+    ring0 = [mesh.add_vert(p, pelvis_ring_weights(i, 0.35)) for i, p in enumerate(r0_pts)]
+
+    # Ring 1: Full cute chibi hips / lower gi skirt flare
+    r1_pts = _oct_ring_positions(
+        y=0.315, rx=0.256, rz=0.192,
+        back_z_extra=0.022,
+        x_front_ratio=0.38,
+        z_side_ratio=0.50,
+    )
+    ring1 = [mesh.add_vert(p, pelvis_ring_weights(i, 0.15)) for i, p in enumerate(r1_pts)]
+
+    upper_specs = [
+        # (y, rx, rz, back_extra, front_inset, weights)
+        # 2: Waist under obi belt
+        (0.375, 0.210, 0.160, 0.006, 0.000, {BONE_HIPS: 0.70, BONE_SPINE: 0.30}),
         # 3: Mid chest
-        (0.54, 0.222, 0.172, 0.008, {BONE_SPINE: 0.90, BONE_HIPS: 0.10}),
+        (0.450, 0.222, 0.172, 0.004, 0.006, {BONE_SPINE: 0.90, BONE_HIPS: 0.10}),
         # 4: Under-armpit (arm socket bottom)
-        (0.61, 0.226, 0.170, 0.012, {BONE_SPINE: 1.0}),
+        (0.500, 0.224, 0.168, 0.000, 0.010, {BONE_SPINE: 1.0}),
         # 5: Shoulder top (arm socket top)
-        (0.73, 0.198, 0.152, 0.016, {BONE_SPINE: 1.0}),
-        # 6: Rounded shoulder cap (head rests cleanly right on top at y=0.72)
-        (0.76, 0.135, 0.112, 0.008, {BONE_SPINE: 1.0}),
+        (0.600, 0.194, 0.148, 0.000, 0.014, {BONE_SPINE: 1.0}),
+        # 6: Rounded shoulder cap (head rests freely on top)
+        (0.625, 0.130, 0.108, 0.000, 0.008, {BONE_SPINE: 1.0}),
     ]
 
-    rings: List[List[int]] = []
-    for y, rx, rz, f_inset, wdict in ring_specs:
-        pts = _oct_ring_positions(y, rx, rz, front_z_inset=f_inset)
+    rings: List[List[int]] = [ring0, ring1]
+    for y, rx, rz, b_extra, f_inset, wdict in upper_specs:
+        pts = _oct_ring_positions(y, rx, rz, back_z_extra=b_extra, front_z_inset=f_inset)
         rings.append([mesh.add_vert(p, wdict) for p in pts])
 
-    # Connect rings 0..6, leaving Face 2 & Face 6 open on ring 4->5 for arms
+    # Connect rings 0..6, leaving arm sockets open on ring 4 -> 5
     for r in range(len(rings) - 1):
         lo = rings[r]
         hi = rings[r + 1]
@@ -364,13 +390,13 @@ def _build_continuous_chibi_gi_body() -> QuadMesh:
             ni = (i + 1) % 8
             mesh.add_quad(lo[i], lo[ni], hi[ni], hi[i], "Mat_GiWhite")
 
-    # Close shoulder top cleanly with 3 pure quads (pure white, no grey neck!)
+    # Close shoulder top cleanly with 3 pure-white quads
     top = rings[-1]
     mesh.add_quad(top[0], top[1], top[4], top[5], "Mat_GiWhite")
     mesh.add_quad(top[1], top[2], top[3], top[4], "Mat_GiWhite")
     mesh.add_quad(top[5], top[6], top[7], top[0], "Mat_GiWhite")
 
-    # Extrude short, cute chibi gi sleeves directly from torso sides (Ring 4 -> Ring 5)
+    # Extrude short stubby chibi sleeves directly from torso sides (Ring 4 -> Ring 5)
     lo_arm = rings[4]
     hi_arm = rings[5]
     for side, socket, sh_b, arm_b, fa_b in [
@@ -393,16 +419,16 @@ def _build_continuous_chibi_gi_body() -> QuadMesh:
             ]
 
         arm_steps = [
-            (0.255, 0.64, 0.005, 0.075, 0.074, {sh_b: 0.45, arm_b: 0.55}),
-            (0.320, 0.57, 0.018, 0.072, 0.072, {arm_b: 0.60, fa_b: 0.40}),
-            (0.380, 0.50, 0.036, 0.078, 0.078, {fa_b: 1.0}),
+            (0.240, 0.525, 0.005, 0.072, 0.072, {sh_b: 0.45, arm_b: 0.55}),
+            (0.295, 0.465, 0.016, 0.070, 0.070, {arm_b: 0.55, fa_b: 0.45}),
+            (0.340, 0.415, 0.030, 0.074, 0.074, {fa_b: 1.0}),
         ]
         cur = socket
         for x_mag, cy, cz, ry, rz, wdict in arm_steps:
             cur = _extrude_loop(mesh, cur, arm_section(side * x_mag, cy, cz, ry, rz), wdict, "Mat_GiWhite")
         mesh.add_quad(cur[0], cur[1], cur[2], cur[3], "Mat_GiWhite")
 
-    # Pelvis crotch bridge + short, chunky chibi gi trousers (Ring 0)
+    # Clean rounded pelvis crotch bridge + smooth upper-thigh transition into stubby legs!
     pelvis = rings[0]
     mesh.add_quad(pelvis[0], pelvis[5], pelvis[4], pelvis[1], "Mat_GiWhite")
 
@@ -426,9 +452,12 @@ def _build_continuous_chibi_gi_body() -> QuadMesh:
             ]
 
         leg_steps = [
-            (0.125, 0.26, 0.00, 0.095, 0.096, {th_b: 0.85, BONE_HIPS: 0.15}),
-            (0.132, 0.18, 0.00, 0.090, 0.092, {th_b: 0.45, sh_b: 0.55}),
-            (0.136, 0.10, 0.00, 0.092, 0.092, {sh_b: 1.0}),
+            # Smooth upper-hip transition loop (eliminates butt/crotch pinching!)
+            (0.118, 0.215, -0.004, 0.098, 0.102, {th_b: 0.70, BONE_HIPS: 0.30}),
+            # Stubby knee loop
+            (0.125, 0.150, 0.000, 0.092, 0.094, {th_b: 0.45, sh_b: 0.55}),
+            # Lower trouser cuff
+            (0.130, 0.090, 0.000, 0.094, 0.094, {sh_b: 1.0}),
         ]
         cur = socket
         for x_mag, cy, cz, rx, rz, wdict in leg_steps:
@@ -440,7 +469,7 @@ def _build_continuous_chibi_gi_body() -> QuadMesh:
 
 
 # ---------------------------------------------------------------------------
-# 2. Independent Perfectly Spherical Head + 2x Conformed Expression Patch
+# 2. Independent Huge Spherical Head + Extra-Large Curved Expression Patch
 # ---------------------------------------------------------------------------
 
 def _add_sphere(
@@ -449,8 +478,8 @@ def _add_sphere(
     radii: Tuple[float, float, float],
     joints: Tuple[int, int, int, int],
     weights: Tuple[float, float, float, float],
-    seg_u: int = 32,
-    seg_v: int = 22,
+    seg_u: int = 34,
+    seg_v: int = 24,
 ) -> None:
     cx, cy, cz = center
     rx, ry, rz = radii
@@ -486,12 +515,12 @@ def _add_spherical_face_patch(
     prim: PrimitiveData,
     head_center: Tuple[float, float, float],
     radius: float,
-    yaw_deg: float = 62.0,
-    pitch_deg: float = 55.0,
-    seg_u: int = 16,
-    seg_v: int = 16,
+    yaw_deg: float = 74.0,
+    pitch_deg: float = 66.0,
+    seg_u: int = 18,
+    seg_v: int = 18,
 ) -> None:
-    """Large 2x curved face decal hugging the perfectly round chibi head."""
+    """Extra-large curved face decal wrapping boldly across the oversized chibi head."""
     cx, cy, cz = head_center
     yaw_rad = math.radians(yaw_deg)
     pitch_rad = math.radians(pitch_deg)
@@ -530,41 +559,31 @@ def _add_spherical_face_patch(
 # ---------------------------------------------------------------------------
 
 def _build_obi_belt_wrap() -> QuadMesh:
-    """
-    Continuous thick matte obi belt band hugging the chibi gi waist snugly
-    with a subtle contoured cross-section (thick middle, softly beveled edges).
-    """
     mesh = QuadMesh()
     segs = 16
-    y_center = 0.438
-    half_h = 0.044
-    rx_inner, rz_inner = 0.186, 0.145
-    rx_outer, rz_outer = 0.228, 0.178
+    y_center = 0.365
+    half_h = 0.042
+    rx_inner, rz_inner = 0.192, 0.148
+    rx_outer, rz_outer = 0.236, 0.184
 
-    # 4-ring rectangular torus cross-section -> Catmull-Clark rounds it into a plush fabric obi!
     ring_profiles = [
-        (y_center - half_h, rx_inner, rz_inner),  # 0: bottom-inner
-        (y_center - half_h, rx_outer, rz_outer),  # 1: bottom-outer
-        (y_center + half_h, rx_outer, rz_outer),  # 2: top-outer
-        (y_center + half_h, rx_inner, rz_inner),  # 3: top-inner
+        (y_center - half_h, rx_inner, rz_inner),
+        (y_center - half_h, rx_outer, rz_outer),
+        (y_center + half_h, rx_outer, rz_outer),
+        (y_center + half_h, rx_inner, rz_inner),
     ]
     wdict = {BONE_HIPS: 0.80, BONE_SPINE: 0.20}
 
     grid: List[List[int]] = []
     for s in range(segs):
-        # CCW around +Y starting at +Z
         theta = 2.0 * math.pi * s / segs
         st, ct = math.sin(theta), math.cos(theta)
-        sec = []
-        for py, rx, rz in ring_profiles:
-            sec.append(mesh.add_vert((rx * st, py, rz * ct), wdict))
+        sec = [mesh.add_vert((rx * st, py, rz * ct), wdict) for py, rx, rz in ring_profiles]
         grid.append(sec)
 
     for s in range(segs):
         ns = (s + 1) % segs
-        a = grid[s]
-        b = grid[ns]
-        # Outward quads around the 4-sided cross-section
+        a, b = grid[s], grid[ns]
         for k in range(4):
             nk = (k + 1) % 4
             mesh.add_quad(a[k], b[k], b[nk], a[nk], "Mat_TeamColor")
@@ -574,73 +593,49 @@ def _build_obi_belt_wrap() -> QuadMesh:
 
 
 def _build_obi_knot_and_tails() -> QuadMesh:
-    """
-    Sculpted karate obi knot with two gracefully curved, organically flared
-    belt tails emerging directly from the bottom of the knot (single continuous
-    Catmull-Clark subdivided piece!).
-    """
     mesh = QuadMesh()
 
-    # Build a 6-segment horizontal knot block with 2 bottom sockets for the hanging tails!
-    # X columns: x0 (-0.068), x1 (-0.014), x2 (+0.014), x3 (+0.068)
-    # Y rows:    y_bot (0.398), y_top (0.482)
-    # Z depths:  z_back (0.152), z_front (0.214)
     xs = [-0.068, -0.014, 0.014, 0.068]
-    ys = [0.398, 0.482]
-    zs = [0.152, 0.214]
-
+    ys = [0.326, 0.408]
+    zs = [0.156, 0.218]
     knot_w = {BONE_HIPS: 0.55, BONE_BELT_TAILS: 0.45}
 
-    # Index helper: v[ix][iy][iz]
     v = [[[0] * 2 for _ in range(2)] for _ in range(4)]
     for ix, x in enumerate(xs):
         for iy, y in enumerate(ys):
             for iz, z in enumerate(zs):
-                # Subtle organic pillow bulge in the middle of the knot
                 bulge_z = 0.012 if (ix in (1, 2) and iz == 1) else 0.0
                 bulge_y = 0.006 if (ix in (1, 2) and iy == 1) else 0.0
                 v[ix][iy][iz] = mesh.add_vert((x, y + bulge_y, z + bulge_z), knot_w)
 
-    # Front (+Z), Back (-Z), Top (+Y) across the 3 X-spans (0-1, 1-2, 2-3)
     for ix in range(3):
-        # Front (+Z, iz=1): (ix,0,1) -> (ix+1,0,1) -> (ix+1,1,1) -> (ix,1,1)
         mesh.add_quad(v[ix][0][1], v[ix + 1][0][1], v[ix + 1][1][1], v[ix][1][1], "Mat_TeamColor")
-        # Back (-Z, iz=0): (ix+1,0,0) -> (ix,0,0) -> (ix,1,0) -> (ix+1,1,0)
         mesh.add_quad(v[ix + 1][0][0], v[ix][0][0], v[ix][1][0], v[ix + 1][1][0], "Mat_TeamColor")
-        # Top (+Y, iy=1): (ix,1,1) -> (ix+1,1,1) -> (ix+1,1,0) -> (ix,1,0)
         mesh.add_quad(v[ix][1][1], v[ix + 1][1][1], v[ix + 1][1][0], v[ix][1][0], "Mat_TeamColor")
 
-    # Left (-X, ix=0) and Right (+X, ix=3) knot side caps
     mesh.add_quad(v[0][0][0], v[0][0][1], v[0][1][1], v[0][1][0], "Mat_TeamColor")
     mesh.add_quad(v[3][0][1], v[3][0][0], v[3][1][0], v[3][1][1], "Mat_TeamColor")
-
-    # Center bottom (-Y) between the two tails (ix=1..2)
     mesh.add_quad(v[1][0][0], v[2][0][0], v[2][0][1], v[1][0][1], "Mat_TeamColor")
 
-    # Extrude Right tail (-X, ix=0..1) and Left tail (+X, ix=2..3) directly from bottom of knot!
-    # Bottom face winding for -Y outward normal is: (ix,0,0) -> (ix+1,0,0) -> (ix+1,0,1) -> (ix,0,1)
     for side, ix_start in [(-1.0, 0), (1.0, 2)]:
         socket = [
-            v[ix_start][0][0],      # outer/left-back
-            v[ix_start + 1][0][0],  # inner/right-back
-            v[ix_start + 1][0][1],  # inner/right-front
-            v[ix_start][0][1],      # outer/left-front
+            v[ix_start][0][0],
+            v[ix_start + 1][0][0],
+            v[ix_start + 1][0][1],
+            v[ix_start][0][1],
         ]
 
-        # Graceful outward drape curving gently over the white flared gi skirt
-        # (center_x, center_y, center_z, half_width, half_thick, tilt_out_z_deg, weights)
         tail_steps = [
-            (side * 0.056, 0.365, 0.194, 0.028, 0.017, {BONE_BELT_TAILS: 0.80, BONE_HIPS: 0.20}),
-            (side * 0.088, 0.315, 0.204, 0.032, 0.015, {BONE_BELT_TAILS: 0.95, BONE_HIPS: 0.05}),
-            (side * 0.122, 0.262, 0.208, 0.036, 0.013, {BONE_BELT_TAILS: 1.0}),
-            (side * 0.146, 0.228, 0.206, 0.032, 0.010, {BONE_BELT_TAILS: 1.0}),
+            (side * 0.056, 0.296, 0.198, 0.028, 0.016, {BONE_BELT_TAILS: 0.80, BONE_HIPS: 0.20}),
+            (side * 0.088, 0.250, 0.206, 0.032, 0.014, {BONE_BELT_TAILS: 0.95, BONE_HIPS: 0.05}),
+            (side * 0.120, 0.205, 0.208, 0.035, 0.012, {BONE_BELT_TAILS: 1.0}),
+            (side * 0.142, 0.175, 0.204, 0.030, 0.009, {BONE_BELT_TAILS: 1.0}),
         ]
 
         cur = socket
         for cx, cy, cz, hw, ht, wdict in tail_steps:
-            # Slight diagonal karate-belt tip angle
-            dy_outer = -0.012 if side < 0 else 0.010
-            dy_inner = 0.010 if side < 0 else -0.012
+            dy_outer = -0.010 if side < 0 else 0.009
+            dy_inner = 0.009 if side < 0 else -0.010
             pts = [
                 (cx - hw, cy + dy_outer, cz - ht),
                 (cx + hw, cy + dy_inner, cz - ht),
@@ -649,7 +644,6 @@ def _build_obi_knot_and_tails() -> QuadMesh:
             ]
             cur = _extrude_loop(mesh, cur, pts, wdict, "Mat_TeamColor")
 
-        # Cap the end of the belt tail cleanly
         mesh.add_quad(cur[0], cur[1], cur[2], cur[3], "Mat_TeamColor")
 
     mesh.assert_manifold("ObiKnotAndTails")
@@ -657,23 +651,20 @@ def _build_obi_knot_and_tails() -> QuadMesh:
 
 
 # ---------------------------------------------------------------------------
-# 4. Sculpted Pure-White Karate Gi Collar Lapels (No Grey!)
+# 4. Sculpted Pure-White Karate Gi Collar Lapels
 # ---------------------------------------------------------------------------
 
 def _build_white_gi_lapels() -> QuadMesh:
-    """Subtle pure-white sculpted V-neck lapel strips resting softly on the gi chest."""
     mesh = QuadMesh()
     wdict = {BONE_SPINE: 0.90, BONE_HIPS: 0.10}
 
     for side in (-1.0, 1.0):
-        # 4-section curved white lapel ribbon from shoulder collar down to the obi belt
         steps = [
-            (side * 0.082, 0.71, 0.124, 0.026, 0.014),
-            (side * 0.056, 0.62, 0.156, 0.028, 0.015),
-            (side * 0.028, 0.53, 0.168, 0.028, 0.015),
-            (side * 0.004, 0.45, 0.166, 0.024, 0.012),
+            (side * 0.080, 0.585, 0.122, 0.025, 0.014),
+            (side * 0.055, 0.515, 0.156, 0.027, 0.015),
+            (side * 0.026, 0.445, 0.168, 0.027, 0.015),
+            (side * 0.004, 0.378, 0.166, 0.023, 0.012),
         ]
-        # Start cap at top
         c0 = steps[0]
         ring0 = [
             mesh.add_vert((c0[0] - c0[3], c0[1], c0[2] - c0[4]), wdict),
@@ -681,7 +672,6 @@ def _build_white_gi_lapels() -> QuadMesh:
             mesh.add_vert((c0[0] + c0[3], c0[1], c0[2] + c0[4]), wdict),
             mesh.add_vert((c0[0] - c0[3], c0[1], c0[2] + c0[4]), wdict),
         ]
-        # Top cap (+Y)
         mesh.add_quad(ring0[0], ring0[3], ring0[2], ring0[1], "Mat_GiWhite")
 
         cur = ring0
@@ -693,7 +683,6 @@ def _build_white_gi_lapels() -> QuadMesh:
                 (cx - hw, cy, cz + ht),
             ]
             cur = _extrude_loop(mesh, cur, pts, wdict, "Mat_GiWhite")
-        # Bottom cap (-Y)
         mesh.add_quad(cur[0], cur[1], cur[2], cur[3], "Mat_GiWhite")
 
     mesh.assert_manifold("WhiteGiLapels")
@@ -705,7 +694,6 @@ def _build_white_gi_lapels() -> QuadMesh:
 # ---------------------------------------------------------------------------
 
 def build_karateka_primitives() -> List[PrimitiveData]:
-    """Builds the chibi karateka primitives: pure-white continuous gi, free round head, big mitts/booties, and sculpted obi."""
     p_team = PrimitiveData("Mat_TeamColor")
     p_gi = PrimitiveData("Mat_GiWhite")
     p_face = PrimitiveData("Mat_Face")
@@ -715,60 +703,60 @@ def build_karateka_primitives() -> List[PrimitiveData]:
         "Mat_GiWhite": p_gi,
     }
 
-    # 1. Continuous pure-white chibi gi body + subtle white V-lapels
+    # 1. Continuous pure-white exaggerated chibi gi body + white lapels
     gi_body = _build_continuous_chibi_gi_body()
     gi_body.emit_to_primitives(prim_map)
 
     gi_lapels = _build_white_gi_lapels()
     gi_lapels.emit_to_primitives(prim_map)
 
-    # 2. Perfectly round, independent matte chibi head + 2x face expression patch
-    head_center = (0.0, 1.12, 0.0)
-    head_radius = 0.405
+    # 2. Huge perfectly round, independent matte chibi head + extra-large face patch
+    head_center = (0.0, 1.03, 0.0)
+    head_radius = 0.460
     _add_sphere(
         p_team,
         center=head_center,
         radii=(head_radius, head_radius, head_radius),
         joints=(BONE_HEAD, 0, 0, 0),
         weights=(1.0, 0.0, 0.0, 0.0),
-        seg_u=34,
-        seg_v=24,
+        seg_u=36,
+        seg_v=26,
     )
     _add_spherical_face_patch(
         p_face,
         head_center=head_center,
         radius=head_radius + 0.004,
-        yaw_deg=62.0,
-        pitch_deg=55.0,
-        seg_u=16,
-        seg_v=16,
+        yaw_deg=74.0,
+        pitch_deg=66.0,
+        seg_u=18,
+        seg_v=18,
     )
 
-    # 3. Bigger, simpler, rounded independent guantillas (gloves)
+    # 3. Big, simple, chunky rounded independent guantillas (gloves)
     for side, fa_b in [(1.0, BONE_FOREARM_L), (-1.0, BONE_FOREARM_R)]:
         _add_sphere(
             p_team,
-            center=(side * 0.435, 0.445, 0.056),
-            radii=(0.112, 0.106, 0.116),
+            center=(side * 0.395, 0.375, 0.048),
+            radii=(0.118, 0.112, 0.122),
             joints=(fa_b, 0, 0, 0),
             weights=(1.0, 0.0, 0.0, 0.0),
             seg_u=20,
             seg_v=14,
         )
 
-    # 4. Bigger, simpler, rounded independent patucos (foot protectors) resting on y=0.0
+    # 4. Big, simple, chunky rounded independent patucos (booties) resting on y=0.0
     for side, sh_b in [(1.0, BONE_SHIN_L), (-1.0, BONE_SHIN_R)]:
         _add_sphere(
             p_team,
-            center=(side * 0.142, 0.068, 0.048),
-            radii=(0.088, 0.068, 0.132),
+            center=(side * 0.138, 0.072, 0.048),
+            radii=(0.095, 0.072, 0.140),
             joints=(sh_b, 0, 0, 0),
             weights=(1.0, 0.0, 0.0, 0.0),
             seg_u=20,
             seg_v=14,
         )
 
-    # 5. Lovingly sculpted obi belt: snug waist wrap + continuous knot & curved hanging tails
+    # 5. Sculpted obi belt wrap + continuous knot & curved hanging tails
     obi_wrap = _build_obi_belt_wrap()
     obi_wrap.emit_to_primitives(prim_map)
 

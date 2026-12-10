@@ -354,9 +354,9 @@ def build_all_animations(
         BONE_SHOULDER_R: (0, 0, -8),
     })
     clips["defeated"] = _make_clip(bone_node_indices, [
-        (0.0, defeated_a, (0.0, -0.17, 0.0)),
-        (0.55, defeated_b, (0.0, -0.185, 0.0)),
-        (1.10, defeated_a, (0.0, -0.17, 0.0)),
+        (0.0, defeated_a, (0.0, -0.12, 0.0)),
+        (0.55, defeated_b, (0.0, -0.132, 0.0)),
+        (1.10, defeated_a, (0.0, -0.12, 0.0)),
     ])
 
     # 9. VICTORIA / CELEBRACIÓN - Joyful jump with fist pumped high!
@@ -390,9 +390,9 @@ def build_all_animations(
         BONE_BELT_TAILS: (-16, 0, 0),
     }
     clips["victory"] = _make_clip(bone_node_indices, [
-        (0.0, vic_crouch, (0.0, -0.07, 0.0)),
+        (0.0, vic_crouch, (0.0, -0.05, 0.0)),
         (0.32, vic_jump, (0.0, 0.22, 0.0)),
-        (0.64, vic_crouch, (0.0, -0.07, 0.0)),
+        (0.64, vic_crouch, (0.0, -0.05, 0.0)),
     ])
 
     # 10. SALUDO / RESPETO - Respectful karate bow (Rei)
@@ -474,9 +474,9 @@ def build_all_animations(
         BONE_ARM_R: (-28, 12, 16),
     })
     clips["meditation"] = _make_clip(bone_node_indices, [
-        (0.0, med_a, (0.0, -0.20, 0.0)),
-        (1.10, med_b, (0.0, -0.15, 0.0)),
-        (2.20, med_a, (0.0, -0.20, 0.0)),
+        (0.0, med_a, (0.0, -0.14, 0.0)),
+        (1.10, med_b, (0.0, -0.10, 0.0)),
+        (2.20, med_a, (0.0, -0.14, 0.0)),
     ])
 
     # 13. BLOQUEO / DEFENSA - Tight high defensive guard bracing impact
