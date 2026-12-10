@@ -8,11 +8,11 @@ const canvas = document.getElementById('scene-canvas');
 // Scene & Renderer (Bright Daytime Sky + Clean Concrete Floor)
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xcce6ff);
-scene.fog = new THREE.Fog(0xdceeff, 26, 75);
+scene.fog = new THREE.Fog(0xdceeff, 42, 110);
 
-// Fixed close isometric camera (rotation & zoom locked; smooth ground panning across the crowd)
-const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.1, 180);
-camera.position.set(1.35, 2.35, 3.25);
+// Fixed far-out isometric camera (rotation & zoom locked; smooth ground panning across the 20-pair crowd)
+const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 0.1, 200);
+camera.position.set(9.5, 16.5, 22.5);
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
