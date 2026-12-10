@@ -282,7 +282,7 @@ def build_all_animations(
         BONE_SHIN_L: (16, 0, 0),
         BONE_THIGH_R: (12, -10, -14),
         BONE_SHIN_R: (26, 0, 0),
-        BONE_BELT_TAILS: (-48, 12, 0),
+        BONE_BELT_TAILS: (-16, 8, 0),
     }
     hit_rec = _merge(hit_peak, {
         BONE_HIPS: (-22, 6, -4),
@@ -310,7 +310,7 @@ def build_all_animations(
         BONE_SHIN_L: (18, 0, 0),
         BONE_THIGH_R: (-26, -10, -12),
         BONE_SHIN_R: (28, 0, 0),
-        BONE_BELT_TAILS: (-12, 0, 16),
+        BONE_BELT_TAILS: (-6, 0, 10),
     }
     dizzy_r = {
         BONE_HIPS: (-6, 12, 14),
@@ -324,7 +324,7 @@ def build_all_animations(
         BONE_SHIN_L: (28, 0, 0),
         BONE_THIGH_R: (-12, -8, -14),
         BONE_SHIN_R: (18, 0, 0),
-        BONE_BELT_TAILS: (-12, 0, -16),
+        BONE_BELT_TAILS: (-6, 0, -10),
     }
     clips["dizzy"] = _make_clip(bone_node_indices, [
         (0.0, dizzy_l, (-0.08, -0.03, 0.0)),
@@ -345,7 +345,7 @@ def build_all_animations(
         BONE_SHIN_L: (125, 0, 0),
         BONE_THIGH_R: (-80, -18, -14),
         BONE_SHIN_R: (125, 0, 0),
-        BONE_BELT_TAILS: (18, 0, 0),
+        BONE_BELT_TAILS: (10, 0, 0),
     }
     defeated_b = _merge(defeated_a, {
         BONE_SPINE: (30, 0, 0),
@@ -354,9 +354,9 @@ def build_all_animations(
         BONE_SHOULDER_R: (0, 0, -8),
     })
     clips["defeated"] = _make_clip(bone_node_indices, [
-        (0.0, defeated_a, (0.0, -0.24, 0.0)),
-        (0.55, defeated_b, (0.0, -0.255, 0.0)),
-        (1.10, defeated_a, (0.0, -0.24, 0.0)),
+        (0.0, defeated_a, (0.0, -0.17, 0.0)),
+        (0.55, defeated_b, (0.0, -0.185, 0.0)),
+        (1.10, defeated_a, (0.0, -0.17, 0.0)),
     ])
 
     # 9. VICTORIA / CELEBRACIÓN - Joyful jump with fist pumped high!
@@ -372,7 +372,7 @@ def build_all_animations(
         BONE_SHIN_L: (56, 0, 0),
         BONE_THIGH_R: (-38, -10, -12),
         BONE_SHIN_R: (56, 0, 0),
-        BONE_BELT_TAILS: (-14, 0, 0),
+        BONE_BELT_TAILS: (-8, 0, 0),
     }
     vic_jump = {
         BONE_HIPS: (-8, 10, -6),
@@ -387,12 +387,12 @@ def build_all_animations(
         BONE_SHIN_L: (74, 0, 0),
         BONE_THIGH_R: (18, -8, -10),
         BONE_SHIN_R: (36, 0, 0),
-        BONE_BELT_TAILS: (-35, 0, 0),
+        BONE_BELT_TAILS: (-16, 0, 0),
     }
     clips["victory"] = _make_clip(bone_node_indices, [
-        (0.0, vic_crouch, (0.0, -0.09, 0.0)),
-        (0.32, vic_jump, (0.0, 0.24, 0.0)),
-        (0.64, vic_crouch, (0.0, -0.09, 0.0)),
+        (0.0, vic_crouch, (0.0, -0.07, 0.0)),
+        (0.32, vic_jump, (0.0, 0.22, 0.0)),
+        (0.64, vic_crouch, (0.0, -0.07, 0.0)),
     ])
 
     # 10. SALUDO / RESPETO - Respectful karate bow (Rei)
@@ -416,7 +416,7 @@ def build_all_animations(
         BONE_HEAD: (18, 0, 0),
         BONE_ARM_L: (10, 0, -44),
         BONE_ARM_R: (10, 0, 44),
-        BONE_BELT_TAILS: (-28, 0, 0),
+        BONE_BELT_TAILS: (-14, 0, 0),
     })
     clips["bow"] = _make_clip(bone_node_indices, [
         (0.0, stand_neat, (0.0, 0.0, 0.0)),
@@ -438,7 +438,7 @@ def build_all_animations(
         BONE_SHIN_L: (8, 0, -6),
         BONE_THIGH_R: (4, -8, -12),
         BONE_SHIN_R: (6, 0, 6),
-        BONE_BELT_TAILS: (-6, 0, 6),
+        BONE_BELT_TAILS: (-4, 0, 5),
     }
     taunt_b = _merge(taunt_a, {
         BONE_HEAD: (-6, 8, 6),
@@ -465,7 +465,7 @@ def build_all_animations(
         BONE_SHIN_L: (96, -24, -22),
         BONE_THIGH_R: (-82, -38, -46),
         BONE_SHIN_R: (96, 24, 22),
-        BONE_BELT_TAILS: (24, 0, 0),
+        BONE_BELT_TAILS: (10, 0, 0),
     }
     med_b = _merge(med_a, {
         BONE_SPINE: (-5, 0, 0),
@@ -474,9 +474,9 @@ def build_all_animations(
         BONE_ARM_R: (-28, 12, 16),
     })
     clips["meditation"] = _make_clip(bone_node_indices, [
-        (0.0, med_a, (0.0, -0.28, 0.0)),
-        (1.10, med_b, (0.0, -0.22, 0.0)),
-        (2.20, med_a, (0.0, -0.28, 0.0)),
+        (0.0, med_a, (0.0, -0.20, 0.0)),
+        (1.10, med_b, (0.0, -0.15, 0.0)),
+        (2.20, med_a, (0.0, -0.20, 0.0)),
     ])
 
     # 13. BLOQUEO / DEFENSA - Tight high defensive guard bracing impact

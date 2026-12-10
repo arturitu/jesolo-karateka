@@ -51,12 +51,6 @@ def build() -> None:
         roughness=0.95,
     )
     builder.add_material(
-        "Mat_GiAccent",
-        base_color=(0.15, 0.17, 0.22, 1.0),
-        metallic=0.0,
-        roughness=0.92,
-    )
-    builder.add_material(
         "Mat_Face",
         base_color=(1.0, 1.0, 1.0, 1.0),
         metallic=0.0,
