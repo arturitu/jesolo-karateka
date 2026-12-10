@@ -4,69 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23ef3333'/%3E%3Ccircle cx='11.5' cy='14' r='2.3' fill='%23fff'/%3E%3Ccircle cx='20.5' cy='14' r='2.3' fill='%23fff'/%3E%3Ccircle cx='11.5' cy='14.3' r='1.2' fill='%23111'/%3E%3Ccircle cx='20.5' cy='14.3' r='1.2' fill='%23111'/%3E%3Cpath d='M12 20.5q4 2.8 8 0' stroke='%23111' stroke-width='1.8' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
-    <title>Jesolo Karateka — 3D Animated Showcase</title>
+    <title>Jesolo Karateka</title>
   </head>
   <body>
     <canvas id="scene-canvas"></canvas>
-
-    <div class="hud">
-      <header class="hud-top">
-        <div class="brand">
-          <h1>JESOLO KARATEKA</h1>
-          <span class="subtitle">Haz clic en un karateka o pulsa Espacio para animaciones random</span>
-        </div>
-
-        <div class="fighter-badges">
-          <div class="badge badge-red" id="badge-red">
-            <span class="dot"></span>
-            <div class="badge-info">
-              <span class="badge-team">AKA · ROJO</span>
-              <strong id="label-red">Reposo / Neutral</strong>
-            </div>
-          </div>
-          <div class="badge badge-blue" id="badge-blue">
-            <span class="dot"></span>
-            <div class="badge-info">
-              <span class="badge-team">AO · AZUL</span>
-              <strong id="label-blue">Reposo / Neutral</strong>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <footer class="hud-bottom">
-        <div class="drawer" id="anim-drawer" hidden>
-          <div class="drawer-header">
-            <span>Elegir animación (16)</span>
-            <div class="target-toggle" id="target-toggle">
-              <button class="target-btn active" data-target="both">Ambos</button>
-              <button class="target-btn" data-target="red">Rojo</button>
-              <button class="target-btn" data-target="blue">Azul</button>
-            </div>
-          </div>
-          <div class="anim-grid" id="anim-grid"></div>
-        </div>
-
-        <div class="controls-bar">
-          <button class="btn btn-primary" id="btn-random">
-            🎲 Animación Random
-          </button>
-          <button class="btn btn-secondary" id="btn-duel">
-            ⚔️ Duelo Random
-          </button>
-          <button class="btn btn-ghost" id="btn-swap">
-            🔄 Intercambiar Colores
-          </button>
-          <button class="btn btn-ghost" id="btn-bones">
-            🦴 Bones
-          </button>
-          <button class="btn btn-ghost" id="btn-drawer">
-            🎛️ 16 Poses
-          </button>
-        </div>
-      </footer>
-    </div>
-
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
