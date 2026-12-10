@@ -29,17 +29,17 @@ const TEAM_PALETTES = {
 };
 
 const CALLOUT_DEFS = {
-  IPPON: { text: 'IPPON!', scale: 1.82, points: 12, goldRim: true, puffy: false },
-  YUKO:  { text: 'YUKO!',  scale: 1.48, points: 10, goldRim: false, puffy: false },
-  POW:   { text: 'POW!',   scale: 1.32, points: 9,  goldRim: false, puffy: false },
-  KIAI:  { text: 'KIAI!',  scale: 1.32, points: 9,  goldRim: false, puffy: false },
-  BLOCK: { text: 'BLOCK!', scale: 1.20, points: 8,  goldRim: false, puffy: true },
-  SWISH: { text: 'SWISH!', scale: 1.16, points: 8,  goldRim: false, puffy: true },
+  IPPON: { text: 'IPPON!', scale: 1.82, points: 12, goldRim: true,  shape: 'burst'  },
+  YUKO:  { text: 'YUKO!',  scale: 1.48, points: 10, goldRim: false, shape: 'burst'  },
+  POW:   { text: 'POW!',   scale: 1.32, points: 9,  goldRim: false, shape: 'burst'  },
+  KIAI:  { text: 'KIAI!',  scale: 1.32, points: 9,  goldRim: false, shape: 'burst'  },
+  BLOCK: { text: 'BLOCK!', scale: 1.24, points: 8,  goldRim: false, shape: 'shield' },
+  SWISH: { text: 'SWISH!', scale: 1.20, points: 8,  goldRim: false, shape: 'pill'   },
 };
 
 const INK = '#1e2230';
 
-function drawCuteBurstPath(ctx, cx, cy, outerR, innerR, points, puffy = false) {
+function drawCuteBurstPath(ctx, cx, cy, outerR, innerR, points) {
   ctx.beginPath();
   const step = Math.PI / points;
   for (let i = 0; i < points * 2; i++) {
@@ -51,16 +51,6 @@ function drawCuteBurstPath(ctx, cx, cy, outerR, innerR, points, puffy = false) {
 
     if (i === 0) {
       ctx.moveTo(x, y);
-    } else if (puffy) {
-      const prevAngle = (i - 1) * step - Math.PI / 2;
-      const midAngle = (prevAngle + angle) * 0.5;
-      const ctrlR = isOuter ? outerR * 1.06 : innerR * 1.12;
-      ctx.quadraticCurveTo(
-        cx + Math.cos(midAngle) * ctrlR,
-        cy + Math.sin(midAngle) * ctrlR,
-        x,
-        y,
-      );
     } else {
       const prevAngle = (i - 1) * step - Math.PI / 2;
       const prevR = (i - 1) % 2 === 0 ? outerR : innerR;
@@ -77,6 +67,42 @@ function drawCuteBurstPath(ctx, cx, cy, outerR, innerR, points, puffy = false) {
   ctx.closePath();
 }
 
+function drawCuteShieldPath(ctx, cx, cy, hw, hh) {
+  // Cute chunky rounded chibi shield (curved top arch, soft wide cheeks, rounded bottom point)
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - hh);
+  ctx.quadraticCurveTo(cx + hw * 0.62, cy - hh * 0.98, cx + hw * 0.92, cy - hh * 0.55);
+  ctx.quadraticCurveTo(cx + hw * 1.04, cy + hh * 0.25, cx + hw * 0.62, cy + hh * 0.72);
+  ctx.quadraticCurveTo(cx + hw * 0.25, cy + hh * 1.02, cx, cy + hh * 1.08);
+  ctx.quadraticCurveTo(cx - hw * 0.25, cy + hh * 1.02, cx - hw * 0.62, cy + hh * 0.72);
+  ctx.quadraticCurveTo(cx - hw * 1.04, cy + hh * 0.25, cx - hw * 0.92, cy - hh * 0.55);
+  ctx.quadraticCurveTo(cx - hw * 0.62, cy - hh * 0.98, cx, cy - hh);
+  ctx.closePath();
+}
+
+function drawCutePillPath(ctx, cx, cy, hw, hh) {
+  // Sleek rounded retro comic capsule pill for SWISH!
+  const r = hh;
+  const straight = Math.max(0, hw - r);
+  ctx.beginPath();
+  ctx.moveTo(cx - straight, cy - r);
+  ctx.lineTo(cx + straight, cy - r);
+  ctx.arc(cx + straight, cy, r, -Math.PI / 2, Math.PI / 2);
+  ctx.lineTo(cx - straight, cy + r);
+  ctx.arc(cx - straight, cy, r, Math.PI / 2, -Math.PI / 2);
+  ctx.closePath();
+}
+
+function drawCalloutShape(ctx, cx, cy, def, inset = 0) {
+  if (def.shape === 'shield') {
+    drawCuteShieldPath(ctx, cx, cy, 148 - inset, 118 - inset * 0.85);
+  } else if (def.shape === 'pill') {
+    drawCutePillPath(ctx, cx, cy, 152 - inset, 88 - inset * 0.7);
+  } else {
+    drawCuteBurstPath(ctx, cx, cy, 158 - inset, 114 - inset * 0.75, def.points);
+  }
+}
+
 function createCalloutTexture(def, teamKey) {
   const pal = TEAM_PALETTES[teamKey] ?? TEAM_PALETTES.red;
   const w = 512;
@@ -88,7 +114,6 @@ function createCalloutTexture(def, teamKey) {
 
   const cx = w * 0.5;
   const cy = h * 0.52;
-  const isDefense = def.puffy;
 
   ctx.save();
   ctx.translate(cx, cy);
@@ -96,27 +121,22 @@ function createCalloutTexture(def, teamKey) {
   ctx.translate(-cx, -cy);
 
   // 1. Offset 1950s print shadow
-  drawCuteBurstPath(ctx, cx + 6, cy + 9, 158, 114, def.points, isDefense);
+  drawCalloutShape(ctx, cx + 6, cy + 9, def, 0);
   ctx.fillStyle = INK;
   ctx.fill();
 
-  // 2. Main burst fill (scorer's team color for points, soft cream for blocks/dodges)
-  drawCuteBurstPath(ctx, cx, cy, 158, 114, def.points, isDefense);
+  // 2. Main team-colored fill gradient (same cohesive red/blue palette for hits AND blocks!)
+  drawCalloutShape(ctx, cx, cy, def, 0);
   const grad = ctx.createRadialGradient(cx - 24, cy - 28, 16, cx, cy, 162);
-  if (isDefense) {
-    grad.addColorStop(0, '#ffffff');
-    grad.addColorStop(1, '#eef2f7');
-  } else {
-    grad.addColorStop(0, pal.fill);
-    grad.addColorStop(1, pal.fill2);
-  }
+  grad.addColorStop(0, pal.fill);
+  grad.addColorStop(1, pal.fill2);
   ctx.fillStyle = grad;
   ctx.fill();
 
   // 3. Subtle 1950s Ben-Day halftone dots clipped inside
   ctx.save();
   ctx.clip();
-  ctx.fillStyle = isDefense ? pal.defDotColor : pal.dotColor;
+  ctx.fillStyle = pal.dotColor;
   const spacing = 16;
   for (let y = cy - 160; y <= cy + 160; y += spacing) {
     const rowOff = (Math.floor((y - cy) / spacing) % 2) * (spacing * 0.5);
@@ -128,16 +148,16 @@ function createCalloutTexture(def, teamKey) {
   }
   ctx.restore();
 
-  // 4. Clean charcoal-ink outline + cute inner rim (warm gold for IPPON!, soft white otherwise)
-  drawCuteBurstPath(ctx, cx, cy, 158, 114, def.points, isDefense);
+  // 4. Clean charcoal-ink outline + crisp inner rim (gold for IPPON!, bright white otherwise)
+  drawCalloutShape(ctx, cx, cy, def, 0);
   ctx.lineWidth = 10;
   ctx.lineJoin = 'round';
   ctx.strokeStyle = INK;
   ctx.stroke();
 
-  drawCuteBurstPath(ctx, cx, cy, 145, 104, def.points, isDefense);
-  ctx.lineWidth = def.goldRim ? 7 : 4;
-  ctx.strokeStyle = def.goldRim ? '#ffe45e' : (isDefense ? pal.fill : 'rgba(255, 255, 255, 0.55)');
+  drawCalloutShape(ctx, cx, cy, def, 13);
+  ctx.lineWidth = def.goldRim ? 7 : 4.5;
+  ctx.strokeStyle = def.goldRim ? '#ffe45e' : 'rgba(255, 255, 255, 0.65)';
   ctx.stroke();
   ctx.restore();
 
@@ -167,25 +187,22 @@ function createCalloutTexture(def, teamKey) {
 
   // 6. Bold rounded retro comic lettering
   ctx.save();
-  ctx.translate(cx, cy + 4);
-  ctx.rotate(-0.06);
-  const fontSize = def.text.length > 5 ? 84 : 96;
+  ctx.translate(cx, cy + 2);
+  ctx.rotate(-0.05);
+  const fontSize = def.text.length > 5 ? 82 : 96;
   ctx.font = `900 ${fontSize}px "Arial Rounded MT Bold", "Nunito", "Fredoka", "Trebuchet MS", system-ui, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
 
-  // Extruded dark comic drop shadow
   ctx.fillStyle = INK;
   ctx.fillText(def.text, 5, 7);
 
-  // Thick dark ink outline
   ctx.lineWidth = 18;
   ctx.strokeStyle = INK;
   ctx.strokeText(def.text, 0, 0);
 
-  // Crisp letter fill (warm gold for IPPON!, team-tinted for defense cloud, pure white for hits)
-  ctx.fillStyle = def.goldRim ? '#fff28a' : (isDefense ? pal.fill2 : '#ffffff');
+  ctx.fillStyle = def.goldRim ? '#fff28a' : '#ffffff';
   ctx.fillText(def.text, 0, 0);
   ctx.restore();
 
