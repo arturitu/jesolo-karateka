@@ -73,8 +73,8 @@ export class KaratekaTemplate {
     if (!this.teamMaterialCache.has(hex)) {
       const mat = this.baseTeamMaterial.clone();
       mat.color.setHex(hex);
-      mat.roughness = 0.26;
-      mat.metalness = 0.04;
+      mat.roughness = 0.90;
+      mat.metalness = 0.0;
       this.teamMaterialCache.set(hex, mat);
     }
     return this.teamMaterialCache.get(hex);
@@ -84,6 +84,8 @@ export class KaratekaTemplate {
     const mat = this.baseFaceMaterial.clone();
     // Reuse the exact same GPU texture from the template
     mat.map = this.baseFaceMaterial.map;
+    mat.roughness = 0.92;
+    mat.metalness = 0.0;
     mat.transparent = true;
     mat.depthWrite = false;
     mat.alphaTest = 0.02;

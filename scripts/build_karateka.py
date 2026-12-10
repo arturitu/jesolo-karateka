@@ -37,30 +37,30 @@ def build() -> None:
     builder = GLBBuilder()
     face_tex_idx = builder.add_png_texture(expr_dst, name="ExpressionsAtlas")
 
-    # Neutral red default for Mat_TeamColor (Three.js tints this per instance to Red or Blue)
+    # Matte chibi finish (soft vinyl/clay look, no glossy specular)
     builder.add_material(
         "Mat_TeamColor",
-        base_color=(0.92, 0.17, 0.17, 1.0),
-        metallic=0.05,
-        roughness=0.28,
+        base_color=(0.90, 0.19, 0.19, 1.0),
+        metallic=0.0,
+        roughness=0.90,
     )
     builder.add_material(
         "Mat_GiWhite",
-        base_color=(0.96, 0.96, 0.98, 1.0),
+        base_color=(0.95, 0.95, 0.96, 1.0),
         metallic=0.0,
-        roughness=0.72,
+        roughness=0.95,
     )
     builder.add_material(
         "Mat_GiAccent",
-        base_color=(0.14, 0.16, 0.21, 1.0),
+        base_color=(0.15, 0.17, 0.22, 1.0),
         metallic=0.0,
-        roughness=0.65,
+        roughness=0.92,
     )
     builder.add_material(
         "Mat_Face",
         base_color=(1.0, 1.0, 1.0, 1.0),
         metallic=0.0,
-        roughness=0.45,
+        roughness=0.92,
         texture_index=face_tex_idx,
         alpha_mode="BLEND",
         double_sided=False,
