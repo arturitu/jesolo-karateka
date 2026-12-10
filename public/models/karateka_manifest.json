@@ -6,9 +6,9 @@
     "rows": 4
   },
   "stats": {
-    "bones": 15,
-    "vertices": 6132,
-    "triangles": 11536,
+    "bones": 18,
+    "vertices": 6260,
+    "triangles": 11792,
     "animations": 16
   },
   "animations": [

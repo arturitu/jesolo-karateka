@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """
-Defines all 16 skeletal animations matching the 4x4 expression & pose reference sheet.
-Each animation is smoothly loopable and designed to pair with its corresponding
-facial expression tile in the 4x4 sprite sheet.
+Defines all 16 skeletal animations matching the 4x4 expression & pose reference sheet,
+plus a periodic damped-spring physics baker that generates overlapping cloth-inertia
+keyframes for the 4 articulated obi belt bones (BeltL_1, BeltL_2, BeltR_1, BeltR_2).
+
+Because the secondary belt inertia is baked directly into the GLB bone tracks,
+it works with ZERO runtime physics cost when rendering hundreds of instanced characters.
 """
 
 from __future__ import annotations
 
+import math
 from typing import Dict, List, Tuple
 
 from glb_builder import deg_to_quat
@@ -14,7 +18,10 @@ from karateka_mesh import (
     BONES,
     BONE_ARM_L,
     BONE_ARM_R,
-    BONE_BELT_TAILS,
+    BONE_BELT_L1,
+    BONE_BELT_L2,
+    BONE_BELT_R1,
+    BONE_BELT_R2,
     BONE_FOREARM_L,
     BONE_FOREARM_R,
     BONE_HEAD,
@@ -28,10 +35,9 @@ from karateka_mesh import (
     BONE_THIGH_R,
 )
 
-HIPS_REST = BONES[BONE_HIPS][2]  # (0.0, 0.48, 0.0)
+HIPS_REST = BONES[BONE_HIPS][2]
 
 
-# Metadata for all 16 animations (matches 4x4 sprite sheet order row 0..3, col 0..3)
 ANIMATION_CATALOG = [
     {"id": "idle",        "label": "Reposo / Neutral",       "row": 0, "col": 0},
     {"id": "focus",       "label": "Concentrado",            "row": 0, "col": 1},
@@ -52,8 +58,7 @@ ANIMATION_CATALOG = [
 ]
 
 
-# All animated bones so crossFades reset cleanly with zero residual pose artifacts
-ALL_ANIM_BONES = [
+BODY_ANIM_BONES = [
     BONE_HIPS,
     BONE_SPINE,
     BONE_HEAD,
@@ -67,8 +72,154 @@ ALL_ANIM_BONES = [
     BONE_SHIN_L,
     BONE_THIGH_R,
     BONE_SHIN_R,
-    BONE_BELT_TAILS,
 ]
+
+BELT_BONES = [BONE_BELT_L1, BONE_BELT_L2, BONE_BELT_R1, BONE_BELT_R2]
+
+
+def _clamp(val: float, lo: float, hi: float) -> float:
+    return lo if val < lo else (hi if val > hi else val)
+
+
+def _sample_keyframes(
+    keyframes: List[Tuple[float, Dict[int, Tuple[float, float, float]], Tuple[float, float, float]]],
+    t: float,
+) -> Tuple[Tuple[float, float, float], Tuple[float, float, float]]:
+    """Linearly samples (hips_rot_deg, hips_delta_xyz) at time t within the clip."""
+    if t <= keyframes[0][0]:
+        return keyframes[0][1].get(BONE_HIPS, (0.0, 0.0, 0.0)), keyframes[0][2]
+    if t >= keyframes[-1][0]:
+        return keyframes[-1][1].get(BONE_HIPS, (0.0, 0.0, 0.0)), keyframes[-1][2]
+
+    for i in range(len(keyframes) - 1):
+        t0, r0, d0 = keyframes[i]
+        t1, r1, d1 = keyframes[i + 1]
+        if t0 <= t <= t1:
+            u = (t - t0) / max(1e-6, t1 - t0)
+            hr0 = r0.get(BONE_HIPS, (0.0, 0.0, 0.0))
+            hr1 = r1.get(BONE_HIPS, (0.0, 0.0, 0.0))
+            hr = (
+                hr0[0] + (hr1[0] - hr0[0]) * u,
+                hr0[1] + (hr1[1] - hr0[1]) * u,
+                hr0[2] + (hr1[2] - hr0[2]) * u,
+            )
+            hd = (
+                d0[0] + (d1[0] - d0[0]) * u,
+                d0[1] + (d1[1] - d0[1]) * u,
+                d0[2] + (d1[2] - d0[2]) * u,
+            )
+            return hr, hd
+    return (0.0, 0.0, 0.0), (0.0, 0.0, 0.0)
+
+
+def _bake_belt_inertia(
+    keyframes: List[Tuple[float, Dict[int, Tuple[float, float, float]], Tuple[float, float, float]]],
+) -> Dict[int, List[Tuple[float, Tuple[float, float, float, float]]]]:
+    """
+    Runs a periodic damped-spring simulation over the Hips motion of a clip
+    to bake organic overlapping cloth inertia into the 2-bone Left & Right
+    obi belt chains (BeltL_1 -> BeltL_2 and BeltR_1 -> BeltR_2).
+    """
+    duration = keyframes[-1][0]
+    n_steps = max(16, int(round(duration * 24)))
+    dt = duration / n_steps
+
+    # Sample periodic Hips position & rotation
+    hips_rot = []
+    hips_pos = []
+    for k in range(n_steps):
+        hr, hd = _sample_keyframes(keyframes, k * dt)
+        hips_rot.append(hr)
+        hips_pos.append(hd)
+
+    # Compute periodic velocities & accelerations
+    lin_acc = []
+    ang_vel = []
+    for k in range(n_steps):
+        kp = (k + 1) % n_steps
+        km = (k - 1) % n_steps
+        ax = (hips_pos[kp][0] - 2.0 * hips_pos[k][0] + hips_pos[km][0]) / (dt * dt)
+        ay = (hips_pos[kp][1] - 2.0 * hips_pos[k][1] + hips_pos[km][1]) / (dt * dt)
+        az = (hips_pos[kp][2] - 2.0 * hips_pos[k][2] + hips_pos[km][2]) / (dt * dt)
+        lin_acc.append((ax, ay, az))
+
+        wx = (hips_rot[kp][0] - hips_rot[km][0]) / (2.0 * dt)
+        wy = (hips_rot[kp][1] - hips_rot[km][1]) / (2.0 * dt)
+        wz = (hips_rot[kp][2] - hips_rot[km][2]) / (2.0 * dt)
+        ang_vel.append((wx, wy, wz))
+
+    # Simulate 2-bone damped spring chain for Left (+1) and Right (-1) tails
+    baked: Dict[int, List[Tuple[float, Tuple[float, float, float, float]]]] = {
+        b: [] for b in BELT_BONES
+    }
+
+    for side, b1, b2, stiff_mul in [
+        (1.0, BONE_BELT_L1, BONE_BELT_L2, 1.00),
+        (-1.0, BONE_BELT_R1, BONE_BELT_R2, 0.92),  # Slight asymmetry so tails feel alive!
+    ]:
+        # Spring states: [angle, velocity] for pitch (rx) and side-swing (rz) on upper (1) and tip (2)
+        rx1, vx1 = 0.0, 0.0
+        rz1, vz1 = 0.0, 0.0
+        rx2, vx2 = 0.0, 0.0
+        rz2, vz2 = 0.0, 0.0
+
+        k1, d1 = 95.0 * stiff_mul, 10.5
+        k2, d2 = 62.0 * stiff_mul, 8.2
+
+        # Run 3 warm-up cycles so the 4th cycle is perfectly periodic (seamless loop!)
+        total_cycles = 4
+        for cycle in range(total_cycles):
+            for k in range(n_steps):
+                hrx, _, hrz = hips_rot[k]
+                ax, ay, az = lin_acc[k]
+                _, wy, wz = ang_vel[k]
+
+                # Target upper-tail angles driven by gravity + linear & rotational inertia
+                # Forward hip lean (+hrx) -> belt hangs down (-hrx * 0.55)
+                # Forward lunge (+az) -> belt trails back (+rx); knockback (-az) -> whips forward (-rx)
+                # Jumping up (+ay) -> trails down, apex (-ay) -> flares outward (-rx)
+                target_rx1 = _clamp(
+                    -hrx * 0.52 + az * 4.2 + ay * 3.4 - abs(wy) * 0.045,
+                    -28.0,
+                    22.0,
+                )
+                target_rz1 = _clamp(
+                    -hrz * 0.45 - ax * 5.0 - wy * 0.14 - wz * 0.08 + side * max(0.0, -ay) * 2.2,
+                    -32.0,
+                    32.0,
+                )
+
+                # Sub-step integration (4 substeps per frame for rock-solid spring stability)
+                sub_dt = dt * 0.25
+                for _ in range(4):
+                    ax1 = k1 * (target_rx1 - rx1) - d1 * vx1
+                    az1 = k1 * (target_rz1 - rz1) - d1 * vz1
+                    vx1 += ax1 * sub_dt
+                    vz1 += az1 * sub_dt
+                    rx1 += vx1 * sub_dt
+                    rz1 += vz1 * sub_dt
+
+                    # Tip bone lags behind upper bone with extra whip & gentle flutter!
+                    target_rx2 = _clamp(rx1 * 0.72 - vx1 * 0.065, -34.0, 28.0)
+                    target_rz2 = _clamp(rz1 * 0.85 - vz1 * 0.080, -38.0, 38.0)
+
+                    ax2 = k2 * (target_rx2 - rx2) - d2 * vx2
+                    az2 = k2 * (target_rz2 - rz2) - d2 * vz2
+                    vx2 += ax2 * sub_dt
+                    vz2 += az2 * sub_dt
+                    rx2 += vx2 * sub_dt
+                    rz2 += vz2 * sub_dt
+
+                if cycle == total_cycles - 1:
+                    t = k * dt
+                    baked[b1].append((t, deg_to_quat(rx1, -rz1 * 0.22, rz1)))
+                    baked[b2].append((t, deg_to_quat(rx2, -rz2 * 0.25, rz2)))
+
+        # Close loop exactly at t = duration using t = 0 state
+        baked[b1].append((duration, baked[b1][0][1]))
+        baked[b2].append((duration, baked[b2][0][1]))
+
+    return baked
 
 
 def _make_clip(
@@ -76,12 +227,12 @@ def _make_clip(
     keyframes: List[Tuple[float, Dict[int, Tuple[float, float, float]], Tuple[float, float, float]]],
 ) -> Dict[int, Dict[str, List[Tuple[float, Tuple[float, ...]]]]]:
     """
-    Converts a list of (time_sec, {bone_idx: (rx_deg, ry_deg, rz_deg)}, hips_delta_xyz)
-    into glTF animation tracks. Any bone not listed in a keyframe defaults to (0, 0, 0).
+    Converts keyframes into glTF tracks and automatically bakes overlapping
+    spring-inertia tracks onto all 4 obi belt bones.
     """
     tracks: Dict[int, Dict[str, List[Tuple[float, Tuple[float, ...]]]]] = {}
 
-    for b in ALL_ANIM_BONES:
+    for b in BODY_ANIM_BONES:
         nidx = bone_node_indices[b]
         tracks[nidx] = {"rotation": []}
     tracks[bone_node_indices[BONE_HIPS]]["translation"] = []
@@ -92,15 +243,20 @@ def _make_clip(
         tracks[bone_node_indices[BONE_HIPS]]["translation"].append(
             (t, (hx + dx, hy + dy, hz + dz))
         )
-        for b in ALL_ANIM_BONES:
+        for b in BODY_ANIM_BONES:
             rx, ry, rz = rot_map.get(b, (0.0, 0.0, 0.0))
             tracks[bone_node_indices[b]]["rotation"].append((t, deg_to_quat(rx, ry, rz)))
+
+    # Bake real damped-spring inertia into BeltL_1, BeltL_2, BeltR_1, BeltR_2
+    belt_tracks = _bake_belt_inertia(keyframes)
+    for b, kfs in belt_tracks.items():
+        tracks[bone_node_indices[b]] = {"rotation": kfs}
 
     return tracks
 
 
 def _stance_base() -> Dict[int, Tuple[float, float, float]]:
-    """Classic chibi karate fighting guard stance (matching REPOSO / NEUTRAL)."""
+    """Classic chibi karate fighting guard stance."""
     return {
         BONE_HIPS: (4, -14, 0),
         BONE_SPINE: (5, 10, 0),
@@ -113,7 +269,6 @@ def _stance_base() -> Dict[int, Tuple[float, float, float]]:
         BONE_SHIN_L: (22, 0, -6),
         BONE_THIGH_R: (12, -10, -14),
         BONE_SHIN_R: (14, 0, 6),
-        BONE_BELT_TAILS: (-8, 0, 0),
     }
 
 
@@ -130,9 +285,9 @@ def build_all_animations(
     clips: Dict[str, Dict[int, Dict[str, List[Tuple[float, Tuple[float, ...]]]]]] = {}
     stance = _stance_base()
 
-    # 1. IDLE (Reposo / Neutral) - Bouncy karate guard breathing
+    # 1. IDLE (Reposo / Neutral)
     clips["idle"] = _make_clip(bone_node_indices, [
-        (0.0, stance, (0.0, -0.02, 0.0)),
+        (0.0, stance, (0.0, -0.015, 0.0)),
         (0.45, _merge(stance, {
             BONE_SPINE: (8, 10, 0),
             BONE_HEAD: (-5, 4, 2),
@@ -142,12 +297,11 @@ def build_all_animations(
             BONE_SHIN_L: (32, 0, -6),
             BONE_THIGH_R: (8, -10, -16),
             BONE_SHIN_R: (22, 0, 6),
-            BONE_BELT_TAILS: (-14, 0, 3),
-        }), (0.0, -0.055, 0.0)),
-        (0.9, stance, (0.0, -0.02, 0.0)),
+        }), (0.0, -0.042, 0.0)),
+        (0.9, stance, (0.0, -0.015, 0.0)),
     ])
 
-    # 2. FOCUS (Concentrado) - Grounded deep breath, steady guard
+    # 2. FOCUS (Concentrado)
     focus_a = _merge(stance, {
         BONE_HIPS: (2, 0, 0),
         BONE_SPINE: (3, 0, 0),
@@ -166,17 +320,16 @@ def build_all_animations(
         BONE_HEAD: (2, 0, 0),
         BONE_ARM_L: (-48, -26, -20),
         BONE_ARM_R: (-48, 26, 20),
-        BONE_BELT_TAILS: (-4, 0, 0),
     })
     clips["focus"] = _make_clip(bone_node_indices, [
-        (0.0, focus_a, (0.0, -0.025, 0.0)),
+        (0.0, focus_a, (0.0, -0.02, 0.0)),
         (0.9, focus_b, (0.0, -0.005, 0.0)),
-        (1.8, focus_a, (0.0, -0.025, 0.0)),
+        (1.8, focus_a, (0.0, -0.02, 0.0)),
     ])
 
-    # 3. KIAI / ATAQUE - Snappy forward reverse punch (gyaku-zuki)
+    # 3. KIAI / ATAQUE
     windup = _merge(stance, {
-        BONE_HIPS: (6, -26, 0),
+        BONE_HIPS: (6, -28, 0),
         BONE_SPINE: (8, -20, 0),
         BONE_HEAD: (-4, 38, 0),
         BONE_ARM_L: (-20, -10, -25),
@@ -187,10 +340,9 @@ def build_all_animations(
         BONE_SHIN_L: (30, 0, -6),
         BONE_THIGH_R: (18, -12, -16),
         BONE_SHIN_R: (18, 0, 6),
-        BONE_BELT_TAILS: (10, -18, 0),
     })
     punch = _merge(stance, {
-        BONE_HIPS: (12, 34, 0),
+        BONE_HIPS: (12, 36, 0),
         BONE_SPINE: (14, 32, 0),
         BONE_HEAD: (-8, -46, 0),
         BONE_SHOULDER_L: (0, -25, 10),
@@ -202,23 +354,22 @@ def build_all_animations(
         BONE_SHIN_L: (40, 0, -6),
         BONE_THIGH_R: (34, -12, -12),
         BONE_SHIN_R: (10, 0, 6),
-        BONE_BELT_TAILS: (-28, 28, 0),
     })
     clips["kiai_attack"] = _make_clip(bone_node_indices, [
-        (0.0, stance, (0.0, -0.02, 0.0)),
-        (0.22, windup, (0.0, -0.04, -0.06)),
-        (0.36, punch, (0.0, -0.07, 0.16)),
-        (0.66, punch, (0.0, -0.065, 0.14)),
-        (0.95, stance, (0.0, -0.02, 0.0)),
+        (0.0, stance, (0.0, -0.015, 0.0)),
+        (0.22, windup, (0.0, -0.03, -0.05)),
+        (0.36, punch, (0.0, -0.05, 0.14)),
+        (0.66, punch, (0.0, -0.045, 0.12)),
+        (0.95, stance, (0.0, -0.015, 0.0)),
     ])
 
-    # 4. FURIA / COMBATE - Rapid aggressive double punch flurry
+    # 4. FURIA / COMBATE
     fury_l = _merge(punch, {
         BONE_HEAD: (6, -34, -6),
         BONE_SPINE: (18, 28, -5),
     })
     fury_r = _merge(stance, {
-        BONE_HIPS: (14, -34, 0),
+        BONE_HIPS: (14, -36, 0),
         BONE_SPINE: (18, -32, 5),
         BONE_HEAD: (6, 44, 6),
         BONE_SHOULDER_R: (0, 25, -10),
@@ -230,17 +381,16 @@ def build_all_animations(
         BONE_SHIN_L: (14, 0, -6),
         BONE_THIGH_R: (-34, -8, -12),
         BONE_SHIN_R: (38, 0, 6),
-        BONE_BELT_TAILS: (-26, -28, 0),
     })
     clips["fury_combat"] = _make_clip(bone_node_indices, [
-        (0.0, fury_l, (0.0, -0.06, 0.10)),
-        (0.22, fury_r, (0.0, -0.07, 0.12)),
-        (0.44, fury_l, (0.0, -0.06, 0.10)),
-        (0.66, fury_r, (0.0, -0.07, 0.12)),
-        (0.88, fury_l, (0.0, -0.06, 0.10)),
+        (0.0, fury_l, (0.0, -0.045, 0.08)),
+        (0.22, fury_r, (0.0, -0.055, 0.10)),
+        (0.44, fury_l, (0.0, -0.045, 0.08)),
+        (0.66, fury_r, (0.0, -0.055, 0.10)),
+        (0.88, fury_l, (0.0, -0.045, 0.08)),
     ])
 
-    # 5. SORPRESA / SHOCK - Startled jump back & trembling
+    # 5. SORPRESA / SHOCK
     shock_a = {
         BONE_HIPS: (-12, 0, 0),
         BONE_SPINE: (-14, 0, 0),
@@ -253,7 +403,6 @@ def build_all_animations(
         BONE_SHIN_L: (28, 0, -8),
         BONE_THIGH_R: (-24, -14, -18),
         BONE_SHIN_R: (28, 0, 8),
-        BONE_BELT_TAILS: (-24, 0, 0),
     }
     shock_b = _merge(shock_a, {
         BONE_HEAD: (-8, 0, 4),
@@ -261,15 +410,15 @@ def build_all_animations(
         BONE_ARM_R: (-50, 10, -50),
     })
     clips["shock"] = _make_clip(bone_node_indices, [
-        (0.0, stance, (0.0, -0.02, 0.0)),
-        (0.16, shock_a, (0.0, 0.11, -0.14)),
-        (0.32, shock_b, (0.0, -0.03, -0.12)),
-        (0.46, shock_a, (0.0, -0.02, -0.11)),
-        (0.60, shock_b, (0.0, -0.03, -0.12)),
-        (0.95, stance, (0.0, -0.02, 0.0)),
+        (0.0, stance, (0.0, -0.015, 0.0)),
+        (0.16, shock_a, (0.0, 0.10, -0.12)),
+        (0.32, shock_b, (0.0, -0.02, -0.10)),
+        (0.46, shock_a, (0.0, -0.01, -0.09)),
+        (0.60, shock_b, (0.0, -0.02, -0.10)),
+        (0.95, stance, (0.0, -0.015, 0.0)),
     ])
 
-    # 6. GOLPEADO / DAÑO - Knocked backward, legs kicking up, arms flailing
+    # 6. GOLPEADO / DAÑO
     hit_peak = {
         BONE_HIPS: (-34, 12, -8),
         BONE_SPINE: (-22, 8, -6),
@@ -282,7 +431,6 @@ def build_all_animations(
         BONE_SHIN_L: (16, 0, 0),
         BONE_THIGH_R: (12, -10, -14),
         BONE_SHIN_R: (26, 0, 0),
-        BONE_BELT_TAILS: (-16, 8, 0),
     }
     hit_rec = _merge(hit_peak, {
         BONE_HIPS: (-22, 6, -4),
@@ -290,14 +438,14 @@ def build_all_animations(
         BONE_THIGH_L: (-36, 8, 12),
     })
     clips["hit_damage"] = _make_clip(bone_node_indices, [
-        (0.0, stance, (0.0, -0.02, 0.0)),
-        (0.18, hit_peak, (0.0, 0.08, -0.22)),
-        (0.45, hit_rec, (0.0, -0.03, -0.16)),
-        (0.70, hit_peak, (0.0, 0.02, -0.18)),
-        (1.05, stance, (0.0, -0.02, 0.0)),
+        (0.0, stance, (0.0, -0.015, 0.0)),
+        (0.18, hit_peak, (0.0, 0.07, -0.20)),
+        (0.45, hit_rec, (0.0, -0.02, -0.14)),
+        (0.70, hit_peak, (0.0, 0.02, -0.16)),
+        (1.05, stance, (0.0, -0.015, 0.0)),
     ])
 
-    # 7. MAREADO / DÉBIL - Staggering side to side, wobbling head
+    # 7. MAREADO / DÉBIL
     dizzy_l = {
         BONE_HIPS: (-6, -12, -14),
         BONE_SPINE: (-4, -8, -14),
@@ -310,7 +458,6 @@ def build_all_animations(
         BONE_SHIN_L: (18, 0, 0),
         BONE_THIGH_R: (-26, -10, -12),
         BONE_SHIN_R: (28, 0, 0),
-        BONE_BELT_TAILS: (-6, 0, 10),
     }
     dizzy_r = {
         BONE_HIPS: (-6, 12, 14),
@@ -324,15 +471,14 @@ def build_all_animations(
         BONE_SHIN_L: (28, 0, 0),
         BONE_THIGH_R: (-12, -8, -14),
         BONE_SHIN_R: (18, 0, 0),
-        BONE_BELT_TAILS: (-6, 0, -10),
     }
     clips["dizzy"] = _make_clip(bone_node_indices, [
-        (0.0, dizzy_l, (-0.08, -0.03, 0.0)),
-        (0.65, dizzy_r, (0.08, -0.03, 0.02)),
-        (1.30, dizzy_l, (-0.08, -0.03, 0.0)),
+        (0.0, dizzy_l, (-0.07, -0.02, 0.0)),
+        (0.65, dizzy_r, (0.07, -0.02, 0.02)),
+        (1.30, dizzy_l, (-0.07, -0.02, 0.0)),
     ])
 
-    # 8. DERROTADO / TRISTE - Kneeling slumped on the mat, shoulders sobbing
+    # 8. DERROTADO / TRISTE
     defeated_a = {
         BONE_HIPS: (16, 0, 0),
         BONE_SPINE: (24, 0, 0),
@@ -345,7 +491,6 @@ def build_all_animations(
         BONE_SHIN_L: (125, 0, 0),
         BONE_THIGH_R: (-80, -18, -14),
         BONE_SHIN_R: (125, 0, 0),
-        BONE_BELT_TAILS: (10, 0, 0),
     }
     defeated_b = _merge(defeated_a, {
         BONE_SPINE: (30, 0, 0),
@@ -354,12 +499,12 @@ def build_all_animations(
         BONE_SHOULDER_R: (0, 0, -8),
     })
     clips["defeated"] = _make_clip(bone_node_indices, [
-        (0.0, defeated_a, (0.0, -0.12, 0.0)),
-        (0.55, defeated_b, (0.0, -0.132, 0.0)),
-        (1.10, defeated_a, (0.0, -0.12, 0.0)),
+        (0.0, defeated_a, (0.0, -0.09, 0.0)),
+        (0.55, defeated_b, (0.0, -0.10, 0.0)),
+        (1.10, defeated_a, (0.0, -0.09, 0.0)),
     ])
 
-    # 9. VICTORIA / CELEBRACIÓN - Joyful jump with fist pumped high!
+    # 9. VICTORIA / CELEBRACIÓN
     vic_crouch = {
         BONE_HIPS: (10, 0, 0),
         BONE_SPINE: (8, 0, 0),
@@ -372,7 +517,6 @@ def build_all_animations(
         BONE_SHIN_L: (56, 0, 0),
         BONE_THIGH_R: (-38, -10, -12),
         BONE_SHIN_R: (56, 0, 0),
-        BONE_BELT_TAILS: (-8, 0, 0),
     }
     vic_jump = {
         BONE_HIPS: (-8, 10, -6),
@@ -387,15 +531,14 @@ def build_all_animations(
         BONE_SHIN_L: (74, 0, 0),
         BONE_THIGH_R: (18, -8, -10),
         BONE_SHIN_R: (36, 0, 0),
-        BONE_BELT_TAILS: (-16, 0, 0),
     }
     clips["victory"] = _make_clip(bone_node_indices, [
-        (0.0, vic_crouch, (0.0, -0.05, 0.0)),
+        (0.0, vic_crouch, (0.0, -0.04, 0.0)),
         (0.32, vic_jump, (0.0, 0.22, 0.0)),
-        (0.64, vic_crouch, (0.0, -0.05, 0.0)),
+        (0.64, vic_crouch, (0.0, -0.04, 0.0)),
     ])
 
-    # 10. SALUDO / RESPETO - Respectful karate bow (Rei)
+    # 10. SALUDO / RESPETO
     stand_neat = {
         BONE_HIPS: (0, 0, 0),
         BONE_SPINE: (0, 0, 0),
@@ -408,7 +551,6 @@ def build_all_animations(
         BONE_SHIN_L: (0, 0, 4),
         BONE_THIGH_R: (0, 0, 4),
         BONE_SHIN_R: (0, 0, -4),
-        BONE_BELT_TAILS: (0, 0, 0),
     }
     bow_deep = _merge(stand_neat, {
         BONE_HIPS: (16, 0, 0),
@@ -416,16 +558,15 @@ def build_all_animations(
         BONE_HEAD: (18, 0, 0),
         BONE_ARM_L: (10, 0, -44),
         BONE_ARM_R: (10, 0, 44),
-        BONE_BELT_TAILS: (-14, 0, 0),
     })
     clips["bow"] = _make_clip(bone_node_indices, [
         (0.0, stand_neat, (0.0, 0.0, 0.0)),
-        (0.55, bow_deep, (0.0, -0.02, 0.02)),
-        (1.15, bow_deep, (0.0, -0.02, 0.02)),
+        (0.55, bow_deep, (0.0, -0.015, 0.02)),
+        (1.15, bow_deep, (0.0, -0.015, 0.02)),
         (1.75, stand_neat, (0.0, 0.0, 0.0)),
     ])
 
-    # 11. BURLA / PROVOCACIÓN - Hand on hip, beckoning wave with other glove
+    # 11. BURLA / PROVOCACIÓN
     taunt_a = {
         BONE_HIPS: (0, -14, -6),
         BONE_SPINE: (-4, 8, 6),
@@ -438,7 +579,6 @@ def build_all_animations(
         BONE_SHIN_L: (8, 0, -6),
         BONE_THIGH_R: (4, -8, -12),
         BONE_SHIN_R: (6, 0, 6),
-        BONE_BELT_TAILS: (-4, 0, 5),
     }
     taunt_b = _merge(taunt_a, {
         BONE_HEAD: (-6, 8, 6),
@@ -452,7 +592,7 @@ def build_all_animations(
         (0.80, taunt_a, (0.0, -0.01, 0.0)),
     ])
 
-    # 12. MEDITACIÓN - Seated lotus pose with peaceful floating breath
+    # 12. MEDITACIÓN
     med_a = {
         BONE_HIPS: (0, 0, 0),
         BONE_SPINE: (-2, 0, 0),
@@ -465,7 +605,6 @@ def build_all_animations(
         BONE_SHIN_L: (96, -24, -22),
         BONE_THIGH_R: (-82, -38, -46),
         BONE_SHIN_R: (96, 24, 22),
-        BONE_BELT_TAILS: (10, 0, 0),
     }
     med_b = _merge(med_a, {
         BONE_SPINE: (-5, 0, 0),
@@ -474,12 +613,12 @@ def build_all_animations(
         BONE_ARM_R: (-28, 12, 16),
     })
     clips["meditation"] = _make_clip(bone_node_indices, [
-        (0.0, med_a, (0.0, -0.14, 0.0)),
-        (1.10, med_b, (0.0, -0.10, 0.0)),
-        (2.20, med_a, (0.0, -0.14, 0.0)),
+        (0.0, med_a, (0.0, -0.10, 0.0)),
+        (1.10, med_b, (0.0, -0.06, 0.0)),
+        (2.20, med_a, (0.0, -0.10, 0.0)),
     ])
 
-    # 13. BLOQUEO / DEFENSA - Tight high defensive guard bracing impact
+    # 13. BLOQUEO / DEFENSA
     block_a = {
         BONE_HIPS: (8, -18, 0),
         BONE_SPINE: (10, 14, 0),
@@ -492,7 +631,6 @@ def build_all_animations(
         BONE_SHIN_L: (36, 0, -8),
         BONE_THIGH_R: (14, -12, -16),
         BONE_SHIN_R: (20, 0, 8),
-        BONE_BELT_TAILS: (-12, 0, 0),
     }
     block_brace = _merge(block_a, {
         BONE_SPINE: (14, 18, 0),
@@ -500,12 +638,12 @@ def build_all_animations(
         BONE_ARM_R: (-70, 48, 12),
     })
     clips["block"] = _make_clip(bone_node_indices, [
-        (0.0, block_a, (0.0, -0.05, 0.0)),
-        (0.28, block_brace, (0.0, -0.075, -0.05)),
-        (0.75, block_a, (0.0, -0.05, 0.0)),
+        (0.0, block_a, (0.0, -0.04, 0.0)),
+        (0.28, block_brace, (0.0, -0.06, -0.04)),
+        (0.75, block_a, (0.0, -0.04, 0.0)),
     ])
 
-    # 14. AGOTADO / CANSADO - Hunched over, dangling arms, heavy panting
+    # 14. AGOTADO / CANSADO
     exh_a = {
         BONE_HIPS: (20, 0, 0),
         BONE_SPINE: (32, 0, 0),
@@ -518,7 +656,6 @@ def build_all_animations(
         BONE_SHIN_L: (32, 0, -4),
         BONE_THIGH_R: (-22, -6, -8),
         BONE_SHIN_R: (32, 0, 4),
-        BONE_BELT_TAILS: (-30, 0, 0),
     }
     exh_b = _merge(exh_a, {
         BONE_SPINE: (24, 0, 0),
@@ -527,12 +664,12 @@ def build_all_animations(
         BONE_SHOULDER_R: (0, 0, -8),
     })
     clips["exhausted"] = _make_clip(bone_node_indices, [
-        (0.0, exh_a, (0.0, -0.07, 0.0)),
-        (0.55, exh_b, (0.0, -0.045, 0.0)),
-        (1.10, exh_a, (0.0, -0.07, 0.0)),
+        (0.0, exh_a, (0.0, -0.05, 0.0)),
+        (0.55, exh_b, (0.0, -0.03, 0.0)),
+        (1.10, exh_a, (0.0, -0.05, 0.0)),
     ])
 
-    # 15. ESQUIVE / RAPIDEZ - Low explosive side-dash / sprint lean
+    # 15. ESQUIVE / RAPIDEZ
     dodge_a = {
         BONE_HIPS: (28, -22, -10),
         BONE_SPINE: (26, 16, -6),
@@ -545,21 +682,19 @@ def build_all_animations(
         BONE_SHIN_L: (62, 0, -6),
         BONE_THIGH_R: (42, -10, -14),
         BONE_SHIN_R: (22, 0, 6),
-        BONE_BELT_TAILS: (34, -18, 0),
     }
     dodge_b = _merge(dodge_a, {
         BONE_HIPS: (24, -18, -14),
         BONE_THIGH_L: (-44, 12, 18),
         BONE_SHIN_L: (52, 0, -6),
-        BONE_BELT_TAILS: (42, -24, 0),
     })
     clips["dodge"] = _make_clip(bone_node_indices, [
-        (0.0, dodge_a, (0.0, -0.11, 0.04)),
-        (0.25, dodge_b, (0.14, -0.09, 0.14)),
-        (0.55, dodge_a, (0.0, -0.11, 0.04)),
+        (0.0, dodge_a, (0.0, -0.08, 0.04)),
+        (0.25, dodge_b, (0.14, -0.06, 0.14)),
+        (0.55, dodge_a, (0.0, -0.08, 0.04)),
     ])
 
-    # 16. ORGULLOSO - Arms crossed across chest, chin up, confident nod
+    # 16. ORGULLOSO
     proud_a = {
         BONE_HIPS: (-6, 10, 0),
         BONE_SPINE: (-10, -6, 0),
@@ -572,7 +707,6 @@ def build_all_animations(
         BONE_SHIN_L: (0, 0, -6),
         BONE_THIGH_R: (0, -8, -8),
         BONE_SHIN_R: (0, 0, 6),
-        BONE_BELT_TAILS: (4, 0, 0),
     }
     proud_b = _merge(proud_a, {
         BONE_SPINE: (-14, -6, 0),
@@ -580,7 +714,7 @@ def build_all_animations(
     })
     clips["proud"] = _make_clip(bone_node_indices, [
         (0.0, proud_a, (0.0, 0.0, 0.0)),
-        (0.75, proud_b, (0.0, 0.015, 0.0)),
+        (0.75, proud_b, (0.0, 0.012, 0.0)),
         (1.50, proud_a, (0.0, 0.0, 0.0)),
     ])
 
