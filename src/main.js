@@ -155,7 +155,7 @@ const fxPosTmp = new THREE.Vector3();
 
 const PAIR_COUNT = 20;
 const PAIR_HALF_DIST = 0.72; // Close punch range with zero head overlap!
-const MAX_HP = 3;
+const WIN_POINT_DIFF = 4;    // Match ends when one fighter leads by MORE than 4 points (diff > 4)
 
 const ATTACK_MOVES = ['kiai_attack', 'fury_combat'];
 const DEFENSE_MOVES = ['block', 'dodge', 'focus', 'taunt'];
@@ -165,8 +165,16 @@ function pick(arr) {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
-function getStanceForHp(hp) {
-  if (hp <= 1) return Math.random() < 0.5 ? 'exhausted' : 'dizzy';
+/** Rolls authentic karate scoring points: Ippon (3), Yuko (2), or Punch (1). */
+function rollAttackPoints() {
+  const r = Math.random();
+  if (r < 0.18) return 3; // Ippon!
+  if (r < 0.50) return 2; // Yuko!
+  return 1;               // Puño (POW! / KIAI!)
+}
+
+function getStanceForDeficit(deficit) {
+  if (deficit >= 3) return Math.random() < 0.5 ? 'exhausted' : 'dizzy';
   return Math.random() < 0.25 ? 'focus' : 'idle';
 }
 
@@ -191,13 +199,12 @@ class PairMatch {
     blueInst.update(Math.random() * 0.9);
     this.group.add(blueInst.root);
 
-    this.red = { instance: redInst, side: -1, hp: MAX_HP, targetX: -PAIR_HALF_DIST, pair: this };
-    this.blue = { instance: blueInst, side: 1, hp: MAX_HP, targetX: PAIR_HALF_DIST, pair: this };
+    this.red = { instance: redInst, side: -1, score: 0, targetX: -PAIR_HALF_DIST, pair: this };
+    this.blue = { instance: blueInst, side: 1, score: 0, targetX: PAIR_HALF_DIST, pair: this };
     this.matchOver = false;
     this.timers = [];
     this.nextAutoExchange = autoPlay ? (1.2 + Math.random() * 4.2) : Infinity;
 
-    // Give background crowd variety right from the first frame
     if (autoPlay && Math.random() < 0.45) {
       redInst.playAnimation(pick(['idle', 'focus', 'block', 'taunt', 'proud']), { fadeDuration: 0 });
       blueInst.playAnimation(pick(['idle', 'focus', 'block', 'taunt', 'meditation']), { fadeDuration: 0 });
@@ -217,8 +224,8 @@ class PairMatch {
   resetMatch() {
     this.clearTimers();
     this.matchOver = false;
-    this.red.hp = MAX_HP;
-    this.blue.hp = MAX_HP;
+    this.red.score = 0;
+    this.blue.score = 0;
     this.red.targetX = -PAIR_HALF_DIST;
     this.blue.targetX = PAIR_HALF_DIST;
 
@@ -232,30 +239,32 @@ class PairMatch {
   }
 
   resolveHit(attacker, defender, attackAnim) {
-    defender.hp = Math.max(0, defender.hp - 1);
-    const isKo = defender.hp === 0;
+    const points = rollAttackPoints();
+    attacker.score += points;
+    const isMatchWin = (attacker.score - defender.score) > WIN_POINT_DIFF;
 
     // Subtle lunge + knockback keeping giant heads safely apart
     attacker.targetX = attacker.side * (PAIR_HALF_DIST - 0.08);
-    defender.targetX = defender.side * (PAIR_HALF_DIST + 0.14);
+    defender.targetX = defender.side * (PAIR_HALF_DIST + (points >= 3 ? 0.18 : 0.13));
 
     attacker.instance.playAnimation(attackAnim, { fadeDuration: 0.12 });
 
     this.schedule(() => {
-      const reactAnim = isKo
+      const reactAnim = (isMatchWin || points >= 3)
         ? 'hit_damage'
         : (Math.random() < 0.72 ? 'hit_damage' : 'shock');
       defender.instance.playAnimation(reactAnim, { fadeDuration: 0.08 });
 
-      // Spawn cute 1950s retro comic burst (IPPON! / WAZA-ARI! / YUKO! / POW! / KIAI!) + sparkles
+      // Team-colored retro comic burst: IPPON! (3), YUKO! (2), POW!/KIAI! (1)
       fxPosTmp.copy(this.group.position);
-      comicFx.spawnImpact(fxPosTmp, {
-        isKo,
-        teamColor: TEAM_COLORS[attacker.instance.team] ?? TEAM_COLORS.red,
+      comicFx.spawnScoreImpact(fxPosTmp, {
+        team: attacker.instance.team,
+        points,
+        isMatchWin,
       });
     }, 200);
 
-    if (isKo) {
+    if (isMatchWin) {
       this.matchOver = true;
       this.schedule(() => {
         attacker.targetX = attacker.side * PAIR_HALF_DIST;
@@ -275,8 +284,10 @@ class PairMatch {
     this.schedule(() => {
       attacker.targetX = attacker.side * PAIR_HALF_DIST;
       defender.targetX = defender.side * PAIR_HALF_DIST;
-      attacker.instance.playAnimation(getStanceForHp(attacker.hp), { fadeDuration: 0.24 });
-      defender.instance.playAnimation(getStanceForHp(defender.hp), { fadeDuration: 0.24 });
+      const attDeficit = defender.score - attacker.score;
+      const defDeficit = attacker.score - defender.score;
+      attacker.instance.playAnimation(getStanceForDeficit(attDeficit), { fadeDuration: 0.24 });
+      defender.instance.playAnimation(getStanceForDeficit(defDeficit), { fadeDuration: 0.24 });
     }, 1050);
   }
 
@@ -317,16 +328,16 @@ class PairMatch {
         if (defMove === 'block' || defMove === 'dodge') {
           this.schedule(() => {
             fxPosTmp.copy(this.group.position);
-            comicFx.spawnDefense(fxPosTmp, defMove);
+            comicFx.spawnDefense(fxPosTmp, { team: opponent.instance.team, type: defMove });
           }, 190);
         }
 
         this.schedule(() => {
           initiator.targetX = initiator.side * PAIR_HALF_DIST;
           opponent.targetX = opponent.side * PAIR_HALF_DIST;
-          initiator.instance.playAnimation(getStanceForHp(initiator.hp), { fadeDuration: 0.22 });
+          initiator.instance.playAnimation(getStanceForDeficit(opponent.score - initiator.score), { fadeDuration: 0.22 });
           opponent.instance.playAnimation(
-            defMove === 'dodge' ? 'proud' : getStanceForHp(opponent.hp),
+            defMove === 'dodge' ? 'proud' : getStanceForDeficit(initiator.score - opponent.score),
             { fadeDuration: 0.22 },
           );
         }, 950);
@@ -351,16 +362,16 @@ class PairMatch {
         if (defMove === 'block' || defMove === 'dodge') {
           this.schedule(() => {
             fxPosTmp.copy(this.group.position);
-            comicFx.spawnDefense(fxPosTmp, defMove);
+            comicFx.spawnDefense(fxPosTmp, { team: initiator.instance.team, type: defMove });
           }, 190);
         }
 
         this.schedule(() => {
           initiator.targetX = initiator.side * PAIR_HALF_DIST;
           opponent.targetX = opponent.side * PAIR_HALF_DIST;
-          opponent.instance.playAnimation(getStanceForHp(opponent.hp), { fadeDuration: 0.22 });
+          opponent.instance.playAnimation(getStanceForDeficit(initiator.score - opponent.score), { fadeDuration: 0.22 });
           initiator.instance.playAnimation(
-            defMove === 'dodge' ? 'proud' : getStanceForHp(initiator.hp),
+            defMove === 'dodge' ? 'proud' : getStanceForDeficit(opponent.score - initiator.score),
             { fadeDuration: 0.22 },
           );
         }, 950);
@@ -376,8 +387,8 @@ class PairMatch {
     opponent.instance.playAnimation(m2, { fadeDuration: 0.18 });
 
     this.schedule(() => {
-      initiator.instance.playAnimation(getStanceForHp(initiator.hp), { fadeDuration: 0.24 });
-      opponent.instance.playAnimation(getStanceForHp(opponent.hp), { fadeDuration: 0.24 });
+      initiator.instance.playAnimation(getStanceForDeficit(opponent.score - initiator.score), { fadeDuration: 0.24 });
+      opponent.instance.playAnimation(getStanceForDeficit(initiator.score - opponent.score), { fadeDuration: 0.24 });
     }, 1150);
   }
 
