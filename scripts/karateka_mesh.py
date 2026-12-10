@@ -728,8 +728,8 @@ def build_karateka_primitives() -> List[PrimitiveData]:
         p_face,
         head_center=head_center,
         radius=head_radius + 0.004,
-        yaw_deg=75.0,
-        pitch_deg=67.0,
+        yaw_deg=60.0,
+        pitch_deg=54.0,
         seg_u=18,
         seg_v=18,
     )
