@@ -1,0 +1,352 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { KaratekaTemplate } from './karateka.js';
+import './style.css';
+
+// Paired combat scenarios for the "Duelo Random" button
+const DUEL_PAIRS = [
+  ['kiai_attack', 'hit_damage'],
+  ['hit_damage', 'kiai_attack'],
+  ['kiai_attack', 'block'],
+  ['block', 'fury_combat'],
+  ['fury_combat', 'dodge'],
+  ['dodge', 'kiai_attack'],
+  ['taunt', 'fury_combat'],
+  ['fury_combat', 'shock'],
+  ['victory', 'defeated'],
+  ['defeated', 'victory'],
+  ['bow', 'bow'],
+  ['meditation', 'meditation'],
+  ['proud', 'exhausted'],
+  ['kiai_attack', 'dizzy'],
+  ['focus', 'focus'],
+];
+
+const canvas = document.getElementById('scene-canvas');
+const labelRed = document.getElementById('label-red');
+const labelBlue = document.getElementById('label-blue');
+const badgeRed = document.getElementById('badge-red');
+const badgeBlue = document.getElementById('badge-blue');
+const btnRandom = document.getElementById('btn-random');
+const btnDuel = document.getElementById('btn-duel');
+const btnSwap = document.getElementById('btn-swap');
+const btnBones = document.getElementById('btn-bones');
+const btnDrawer = document.getElementById('btn-drawer');
+const animDrawer = document.getElementById('anim-drawer');
+const animGrid = document.getElementById('anim-grid');
+const targetToggle = document.getElementById('target-toggle');
+
+// Scene & Renderer
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x121826);
+scene.fog = new THREE.Fog(0x121826, 9, 22);
+
+const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 60);
+camera.position.set(0, 2.05, 4.75);
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.target.set(0, 0.85, 0);
+controls.minDistance = 2.0;
+controls.maxDistance = 10.0;
+controls.maxPolarAngle = Math.PI * 0.49;
+
+// Studio / Dojo Lighting
+const hemiLight = new THREE.HemisphereLight(0xf6f9ff, 0x263149, 1.15);
+scene.add(hemiLight);
+
+const keyLight = new THREE.DirectionalLight(0xfff7eb, 2.0);
+keyLight.position.set(3.5, 6.2, 4.2);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(2048, 2048);
+keyLight.shadow.camera.near = 1;
+keyLight.shadow.camera.far = 16;
+keyLight.shadow.camera.left = -3.8;
+keyLight.shadow.camera.right = 3.8;
+keyLight.shadow.camera.top = 3.8;
+keyLight.shadow.camera.bottom = -3.8;
+keyLight.shadow.bias = -0.0005;
+scene.add(keyLight);
+
+const rimLight = new THREE.DirectionalLight(0x7eb6ff, 0.9);
+rimLight.position.set(-4.0, 3.2, -3.5);
+scene.add(rimLight);
+
+// Tatami Competition Arena
+function buildTatamiArena() {
+  const group = new THREE.Group();
+
+  // Outer floor
+  const floorGeo = new THREE.CircleGeometry(14, 48);
+  const floorMat = new THREE.MeshStandardMaterial({
+    color: 0x161d2d,
+    roughness: 0.92,
+    metalness: 0.05,
+  });
+  const floor = new THREE.Mesh(floorGeo, floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -0.04;
+  floor.receiveShadow = true;
+  group.add(floor);
+
+  // Raised competition tatami mat
+  const matBase = new THREE.Mesh(
+    new THREE.BoxGeometry(5.2, 0.08, 3.6),
+    new THREE.MeshStandardMaterial({ color: 0x273552, roughness: 0.82 }),
+  );
+  matBase.position.y = -0.04;
+  matBase.receiveShadow = true;
+  group.add(matBase);
+
+  // Inner blue/neutral competition surface
+  const innerMat = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.4, 2.9),
+    new THREE.MeshStandardMaterial({ color: 0x2f4163, roughness: 0.85 }),
+  );
+  innerMat.rotation.x = -Math.PI / 2;
+  innerMat.position.y = 0.002;
+  innerMat.receiveShadow = true;
+  group.add(innerMat);
+
+  // Red & Blue corner indicator rings beneath each karateka
+  const redRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.42, 0.50, 36),
+    new THREE.MeshBasicMaterial({ color: 0xef3333, transparent: true, opacity: 0.65 }),
+  );
+  redRing.rotation.x = -Math.PI / 2;
+  redRing.position.set(-0.92, 0.004, 0);
+  group.add(redRing);
+
+  const blueRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.42, 0.50, 36),
+    new THREE.MeshBasicMaterial({ color: 0x2974ff, transparent: true, opacity: 0.65 }),
+  );
+  blueRing.rotation.x = -Math.PI / 2;
+  blueRing.position.set(0.92, 0.004, 0);
+  group.add(blueRing);
+
+  // Center divider line
+  const centerLine = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.03, 2.6),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.14 }),
+  );
+  centerLine.rotation.x = -Math.PI / 2;
+  centerLine.position.y = 0.003;
+  group.add(centerLine);
+
+  scene.add(group);
+  return { redRing, blueRing };
+}
+
+const arena = buildTatamiArena();
+
+// App state
+let redFighter = null;
+let blueFighter = null;
+let showBones = false;
+let drawerTarget = 'both';
+let swapped = false;
+const fighters = [];
+
+function updateLabels() {
+  if (redFighter) {
+    const m = redFighter.template.metaById.get(redFighter.currentAnimId);
+    labelRed.textContent = m ? m.label : redFighter.currentAnimId;
+  }
+  if (blueFighter) {
+    const m = blueFighter.template.metaById.get(blueFighter.currentAnimId);
+    labelBlue.textContent = m ? m.label : blueFighter.currentAnimId;
+  }
+}
+
+function triggerRandomBoth() {
+  if (!redFighter || !blueFighter) return;
+  redFighter.playRandomAnimation(true);
+  blueFighter.playRandomAnimation(true);
+  updateLabels();
+}
+
+function triggerRandomDuel() {
+  if (!redFighter || !blueFighter) return;
+  const [a, b] = DUEL_PAIRS[Math.floor(Math.random() * DUEL_PAIRS.length)];
+  redFighter.playAnimation(a);
+  blueFighter.playAnimation(b);
+  updateLabels();
+}
+
+function populateAnimationDrawer(animations) {
+  animGrid.innerHTML = '';
+  for (const item of animations) {
+    const btn = document.createElement('button');
+    btn.className = 'anim-pill';
+    btn.textContent = item.label;
+    btn.title = item.label;
+    btn.addEventListener('click', () => {
+      if (drawerTarget === 'both' || drawerTarget === 'red') {
+        redFighter?.playAnimation(item.id);
+      }
+      if (drawerTarget === 'both' || drawerTarget === 'blue') {
+        blueFighter?.playAnimation(item.id);
+      }
+      updateLabels();
+    });
+    animGrid.appendChild(btn);
+  }
+}
+
+// Raycasting for direct click/tap on Red or Blue karateka
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let pointerDownPos = { x: 0, y: 0 };
+
+function getHitFighter(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+
+  const roots = fighters.map((f) => f.root);
+  const hits = raycaster.intersectObjects(roots, true);
+  for (const hit of hits) {
+    if (hit.object.userData?.karateka) {
+      return hit.object.userData.karateka;
+    }
+  }
+  return null;
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  pointerDownPos = { x: e.clientX, y: e.clientY };
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  const hit = getHitFighter(e.clientX, e.clientY);
+  canvas.classList.toggle('hovering-fighter', Boolean(hit));
+});
+
+canvas.addEventListener('pointerup', (e) => {
+  // Ignore orbit drags
+  const dx = e.clientX - pointerDownPos.x;
+  const dy = e.clientY - pointerDownPos.y;
+  if (Math.hypot(dx, dy) > 6) return;
+
+  const hit = getHitFighter(e.clientX, e.clientY);
+  if (hit) {
+    hit.playRandomAnimation(true);
+    updateLabels();
+  } else {
+    triggerRandomBoth();
+  }
+});
+
+// UI Button handlers
+btnRandom.addEventListener('click', triggerRandomBoth);
+btnDuel.addEventListener('click', triggerRandomDuel);
+
+badgeRed.addEventListener('click', () => {
+  redFighter?.playRandomAnimation(true);
+  updateLabels();
+});
+
+badgeBlue.addEventListener('click', () => {
+  blueFighter?.playRandomAnimation(true);
+  updateLabels();
+});
+
+btnSwap.addEventListener('click', () => {
+  swapped = !swapped;
+  redFighter?.setTeamColor(swapped ? 'blue' : 'red');
+  blueFighter?.setTeamColor(swapped ? 'red' : 'blue');
+  arena.redRing.material.color.setHex(swapped ? 0x2974ff : 0xef3333);
+  arena.blueRing.material.color.setHex(swapped ? 0xef3333 : 0x2974ff);
+});
+
+btnBones.addEventListener('click', () => {
+  showBones = !showBones;
+  btnBones.classList.toggle('active', showBones);
+  for (const f of fighters) {
+    f.setShowBones(showBones, scene);
+  }
+});
+
+btnDrawer.addEventListener('click', () => {
+  const isHidden = animDrawer.hasAttribute('hidden');
+  if (isHidden) {
+    animDrawer.removeAttribute('hidden');
+  } else {
+    animDrawer.setAttribute('hidden', '');
+  }
+  btnDrawer.classList.toggle('active', isHidden);
+});
+
+targetToggle.addEventListener('click', (e) => {
+  const btn = e.target.closest('.target-btn');
+  if (!btn) return;
+  drawerTarget = btn.dataset.target;
+  for (const b of targetToggle.querySelectorAll('.target-btn')) {
+    b.classList.toggle('active', b === btn);
+  }
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Space') {
+    e.preventDefault();
+    triggerRandomBoth();
+  } else if (e.key.toLowerCase() === 'd') {
+    triggerRandomDuel();
+  }
+});
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// Bootstrap: Load shared GLB template once & spawn Red vs Blue
+async function init() {
+  const template = await KaratekaTemplate.load('./');
+
+  redFighter = template.spawn({ team: 'red', name: 'KaratekaRed' });
+  redFighter.root.position.set(-0.92, 0, 0);
+  redFighter.root.rotation.y = Math.PI * 0.24; // Facing toward Blue & camera
+  scene.add(redFighter.root);
+  fighters.push(redFighter);
+
+  blueFighter = template.spawn({ team: 'blue', name: 'KaratekaBlue' });
+  blueFighter.root.position.set(0.92, 0, 0);
+  blueFighter.root.rotation.y = -Math.PI * 0.24; // Facing toward Red & camera
+  // Slightly offset idle phase so both fighters breathe organically
+  blueFighter.update(0.38);
+  scene.add(blueFighter.root);
+  fighters.push(blueFighter);
+
+  populateAnimationDrawer(template.manifest.animations);
+  updateLabels();
+}
+
+init().catch((err) => {
+  console.error('Failed to initialize Jesolo Karateka:', err);
+});
+
+// Render loop
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  for (const f of fighters) {
+    f.update(dt);
+  }
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();

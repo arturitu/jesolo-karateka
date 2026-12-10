@@ -1,0 +1,112 @@
+{
+  "model": "models/karateka.glb",
+  "expressionsAtlas": "textures/expressions.png",
+  "grid": {
+    "cols": 4,
+    "rows": 4
+  },
+  "stats": {
+    "bones": 15,
+    "vertices": 3287,
+    "triangles": 5116,
+    "animations": 16
+  },
+  "animations": [
+    {
+      "id": "idle",
+      "label": "Reposo / Neutral",
+      "row": 0,
+      "col": 0
+    },
+    {
+      "id": "focus",
+      "label": "Concentrado",
+      "row": 0,
+      "col": 1
+    },
+    {
+      "id": "kiai_attack",
+      "label": "Kiai / Ataque",
+      "row": 0,
+      "col": 2
+    },
+    {
+      "id": "fury_combat",
+      "label": "Furia / Combate",
+      "row": 0,
+      "col": 3
+    },
+    {
+      "id": "shock",
+      "label": "Sorpresa / Shock",
+      "row": 1,
+      "col": 0
+    },
+    {
+      "id": "hit_damage",
+      "label": "Golpeado / Daño",
+      "row": 1,
+      "col": 1
+    },
+    {
+      "id": "dizzy",
+      "label": "Mareado / Débil",
+      "row": 1,
+      "col": 2
+    },
+    {
+      "id": "defeated",
+      "label": "Derrotado / Triste",
+      "row": 1,
+      "col": 3
+    },
+    {
+      "id": "victory",
+      "label": "Victoria / Celebración",
+      "row": 2,
+      "col": 0
+    },
+    {
+      "id": "bow",
+      "label": "Saludo / Respeto",
+      "row": 2,
+      "col": 1
+    },
+    {
+      "id": "taunt",
+      "label": "Burla / Provocación",
+      "row": 2,
+      "col": 2
+    },
+    {
+      "id": "meditation",
+      "label": "Meditación",
+      "row": 2,
+      "col": 3
+    },
+    {
+      "id": "block",
+      "label": "Bloqueo / Defensa",
+      "row": 3,
+      "col": 0
+    },
+    {
+      "id": "exhausted",
+      "label": "Agotado / Cansado",
+      "row": 3,
+      "col": 1
+    },
+    {
+      "id": "dodge",
+      "label": "Esquive / Rapidez",
+      "row": 3,
+      "col": 2
+    },
+    {
+      "id": "proud",
+      "label": "Orgulloso",
+      "row": 3,
+      "col": 3
+    }
+  ]
+}
