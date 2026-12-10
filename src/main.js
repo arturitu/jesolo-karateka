@@ -39,9 +39,9 @@ const targetToggle = document.getElementById('target-toggle');
 // Scene & Renderer (Bright Daytime Sky + Concrete Floor)
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xcce6ff);
-scene.fog = new THREE.Fog(0xdceeff, 14, 34);
+scene.fog = new THREE.Fog(0xdceeff, 36, 95);
 
-const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 80);
+const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 180);
 camera.position.set(0, 1.85, 4.55);
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -55,13 +55,13 @@ const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
 controls.target.set(0, 0.78, 0);
-controls.minDistance = 2.0;
-controls.maxDistance = 10.0;
+controls.minDistance = 1.6;
+controls.maxDistance = 42.0;
 controls.maxPolarAngle = Math.PI * 0.49;
 
 // Daytime Sky Gradient Dome
 function buildDaySkyDome() {
-  const skyGeo = new THREE.SphereGeometry(42, 32, 20);
+  const skyGeo = new THREE.SphereGeometry(120, 32, 20);
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -146,7 +146,7 @@ function createConcreteTexture() {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(16, 16);
+  tex.repeat.set(42, 42);
   return tex;
 }
 
@@ -160,7 +160,7 @@ function buildConcreteArena() {
     roughness: 0.96,
     metalness: 0.0,
   });
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(36, 64), concreteMat);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(95, 64), concreteMat);
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = 0;
   floor.receiveShadow = true;
