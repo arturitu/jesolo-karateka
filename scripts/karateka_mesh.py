@@ -458,7 +458,7 @@ def _build_continuous_chibi_gi_body() -> QuadMesh:
         mesh.add_quad(cur[0], cur[1], cur[2], cur[3], "Mat_GiWhite")
 
     mesh.assert_manifold("ChibiGiBody")
-    return mesh.subdivide(levels=2)
+    return mesh.subdivide(levels=1)
 
 
 # ---------------------------------------------------------------------------
@@ -581,7 +581,7 @@ def _build_obi_belt_wrap() -> QuadMesh:
             mesh.add_quad(a[k], b[k], b[nk], a[nk], "Mat_TeamColor")
 
     mesh.assert_manifold("ObiBeltWrap")
-    return mesh.subdivide(levels=2)
+    return mesh.subdivide(levels=1)
 
 
 def _build_obi_knot_and_tails() -> QuadMesh:
@@ -649,7 +649,7 @@ def _build_obi_knot_and_tails() -> QuadMesh:
         mesh.add_quad(cur[0], cur[1], cur[2], cur[3], "Mat_TeamColor")
 
     mesh.assert_manifold("ObiKnotAndTails")
-    return mesh.subdivide(levels=2)
+    return mesh.subdivide(levels=1)
 
 
 # ---------------------------------------------------------------------------
@@ -712,7 +712,7 @@ def build_karateka_primitives() -> List[PrimitiveData]:
     gi_lapels = _build_white_gi_lapels()
     gi_lapels.emit_to_primitives(prim_map)
 
-    # 2. Giant perfectly round, independent matte chibi head + extra-large face patch
+    # 2. Giant perfectly round, independent matte chibi head + face patch
     head_center = (0.0, 0.945, 0.0)
     head_radius = 0.475
     _add_sphere(
@@ -721,17 +721,17 @@ def build_karateka_primitives() -> List[PrimitiveData]:
         radii=(head_radius, head_radius, head_radius),
         joints=(BONE_HEAD, 0, 0, 0),
         weights=(1.0, 0.0, 0.0, 0.0),
-        seg_u=36,
-        seg_v=26,
+        seg_u=22,
+        seg_v=16,
     )
     _add_spherical_face_patch(
         p_face,
         head_center=head_center,
-        radius=head_radius + 0.004,
+        radius=head_radius + 0.005,
         yaw_deg=60.0,
         pitch_deg=54.0,
-        seg_u=18,
-        seg_v=18,
+        seg_u=10,
+        seg_v=10,
     )
 
     # 3. Big, simple, chunky rounded independent guantillas (gloves)
@@ -742,8 +742,8 @@ def build_karateka_primitives() -> List[PrimitiveData]:
             radii=(0.106, 0.100, 0.110),
             joints=(fa_b, 0, 0, 0),
             weights=(1.0, 0.0, 0.0, 0.0),
-            seg_u=20,
-            seg_v=14,
+            seg_u=12,
+            seg_v=8,
         )
 
     # 4. Big, simple, chunky rounded independent patucos (booties) resting on y=0.0
@@ -754,8 +754,8 @@ def build_karateka_primitives() -> List[PrimitiveData]:
             radii=(0.084, 0.064, 0.124),
             joints=(sh_b, 0, 0, 0),
             weights=(1.0, 0.0, 0.0, 0.0),
-            seg_u=20,
-            seg_v=14,
+            seg_u=12,
+            seg_v=8,
         )
 
     # 5. Sculpted obi belt wrap + 2-bone articulated knot & inertia tails

@@ -327,11 +327,11 @@ def build_all_animations(
         (1.8, focus_a, (0.0, -0.02, 0.0)),
     ])
 
-    # 3. KIAI / ATAQUE
+    # 3. KIAI / ATAQUE (arm & hip twist thrust without throwing giant head into opponent)
     windup = _merge(stance, {
-        BONE_HIPS: (6, -28, 0),
-        BONE_SPINE: (8, -20, 0),
-        BONE_HEAD: (-4, 38, 0),
+        BONE_HIPS: (4, -28, 0),
+        BONE_SPINE: (5, -20, 0),
+        BONE_HEAD: (-3, 36, 0),
         BONE_ARM_L: (-20, -10, -25),
         BONE_FOREARM_L: (-70, -20, 20),
         BONE_ARM_R: (-45, 35, 20),
@@ -342,52 +342,52 @@ def build_all_animations(
         BONE_SHIN_R: (18, 0, 6),
     })
     punch = _merge(stance, {
-        BONE_HIPS: (12, 36, 0),
-        BONE_SPINE: (14, 32, 0),
+        BONE_HIPS: (6, 36, 0),
+        BONE_SPINE: (7, 32, 0),
         BONE_HEAD: (-8, -46, 0),
-        BONE_SHOULDER_L: (0, -25, 10),
-        BONE_ARM_L: (-78, -68, 24),
-        BONE_FOREARM_L: (-6, -8, 6),
+        BONE_SHOULDER_L: (0, -32, 10),
+        BONE_ARM_L: (-82, -72, 24),
+        BONE_FOREARM_L: (-4, -8, 6),
         BONE_ARM_R: (20, 25, 34),
         BONE_FOREARM_R: (-82, 30, -20),
-        BONE_THIGH_L: (-36, 8, 12),
-        BONE_SHIN_L: (40, 0, -6),
-        BONE_THIGH_R: (34, -12, -12),
+        BONE_THIGH_L: (-32, 8, 12),
+        BONE_SHIN_L: (36, 0, -6),
+        BONE_THIGH_R: (30, -12, -12),
         BONE_SHIN_R: (10, 0, 6),
     })
     clips["kiai_attack"] = _make_clip(bone_node_indices, [
         (0.0, stance, (0.0, -0.015, 0.0)),
-        (0.22, windup, (0.0, -0.03, -0.05)),
-        (0.36, punch, (0.0, -0.05, 0.14)),
-        (0.66, punch, (0.0, -0.045, 0.12)),
+        (0.22, windup, (0.0, -0.025, -0.05)),
+        (0.36, punch, (0.0, -0.04, 0.05)),
+        (0.66, punch, (0.0, -0.035, 0.04)),
         (0.95, stance, (0.0, -0.015, 0.0)),
     ])
 
-    # 4. FURIA / COMBATE
+    # 4. FURIA / COMBATE (rapid double punch flurry keeping head clear)
     fury_l = _merge(punch, {
-        BONE_HEAD: (6, -34, -6),
-        BONE_SPINE: (18, 28, -5),
+        BONE_HEAD: (-4, -36, -5),
+        BONE_SPINE: (9, 28, -5),
     })
     fury_r = _merge(stance, {
-        BONE_HIPS: (14, -36, 0),
-        BONE_SPINE: (18, -32, 5),
-        BONE_HEAD: (6, 44, 6),
-        BONE_SHOULDER_R: (0, 25, -10),
-        BONE_ARM_R: (-78, 68, -24),
-        BONE_FOREARM_R: (-6, 8, -6),
+        BONE_HIPS: (7, -36, 0),
+        BONE_SPINE: (9, -32, 5),
+        BONE_HEAD: (-4, 44, 5),
+        BONE_SHOULDER_R: (0, 32, -10),
+        BONE_ARM_R: (-82, 72, -24),
+        BONE_FOREARM_R: (-4, 8, -6),
         BONE_ARM_L: (18, -24, -34),
         BONE_FOREARM_L: (-82, -30, 20),
-        BONE_THIGH_L: (28, 12, 12),
+        BONE_THIGH_L: (24, 12, 12),
         BONE_SHIN_L: (14, 0, -6),
-        BONE_THIGH_R: (-34, -8, -12),
-        BONE_SHIN_R: (38, 0, 6),
+        BONE_THIGH_R: (-30, -8, -12),
+        BONE_SHIN_R: (34, 0, 6),
     })
     clips["fury_combat"] = _make_clip(bone_node_indices, [
-        (0.0, fury_l, (0.0, -0.045, 0.08)),
-        (0.22, fury_r, (0.0, -0.055, 0.10)),
-        (0.44, fury_l, (0.0, -0.045, 0.08)),
-        (0.66, fury_r, (0.0, -0.055, 0.10)),
-        (0.88, fury_l, (0.0, -0.045, 0.08)),
+        (0.0, fury_l, (0.0, -0.035, 0.03)),
+        (0.22, fury_r, (0.0, -0.045, 0.04)),
+        (0.44, fury_l, (0.0, -0.035, 0.03)),
+        (0.66, fury_r, (0.0, -0.045, 0.04)),
+        (0.88, fury_l, (0.0, -0.035, 0.03)),
     ])
 
     # 5. SORPRESA / SHOCK
@@ -480,9 +480,9 @@ def build_all_animations(
 
     # 8. DERROTADO / TRISTE
     defeated_a = {
-        BONE_HIPS: (16, 0, 0),
-        BONE_SPINE: (24, 0, 0),
-        BONE_HEAD: (26, 0, 0),
+        BONE_HIPS: (12, 0, 0),
+        BONE_SPINE: (16, 0, 0),
+        BONE_HEAD: (22, 0, 0),
         BONE_ARM_L: (-18, -12, -38),
         BONE_FOREARM_L: (-36, -18, 12),
         BONE_ARM_R: (-18, 12, 38),
@@ -493,21 +493,21 @@ def build_all_animations(
         BONE_SHIN_R: (125, 0, 0),
     }
     defeated_b = _merge(defeated_a, {
-        BONE_SPINE: (30, 0, 0),
-        BONE_HEAD: (32, 0, 0),
+        BONE_SPINE: (20, 0, 0),
+        BONE_HEAD: (28, 0, 0),
         BONE_SHOULDER_L: (0, 0, 8),
         BONE_SHOULDER_R: (0, 0, -8),
     })
     clips["defeated"] = _make_clip(bone_node_indices, [
-        (0.0, defeated_a, (0.0, -0.09, 0.0)),
-        (0.55, defeated_b, (0.0, -0.10, 0.0)),
-        (1.10, defeated_a, (0.0, -0.09, 0.0)),
+        (0.0, defeated_a, (0.0, -0.09, -0.04)),
+        (0.55, defeated_b, (0.0, -0.10, -0.04)),
+        (1.10, defeated_a, (0.0, -0.09, -0.04)),
     ])
 
     # 9. VICTORIA / CELEBRACIÓN
     vic_crouch = {
-        BONE_HIPS: (10, 0, 0),
-        BONE_SPINE: (8, 0, 0),
+        BONE_HIPS: (8, 0, 0),
+        BONE_SPINE: (6, 0, 0),
         BONE_HEAD: (-8, 0, 0),
         BONE_ARM_L: (-25, -18, -20),
         BONE_FOREARM_L: (-50, 0, 20),
@@ -538,7 +538,7 @@ def build_all_animations(
         (0.64, vic_crouch, (0.0, -0.04, 0.0)),
     ])
 
-    # 10. SALUDO / RESPETO
+    # 10. SALUDO / RESPETO (clean bow without head-bonking opponent)
     stand_neat = {
         BONE_HIPS: (0, 0, 0),
         BONE_SPINE: (0, 0, 0),
@@ -553,16 +553,16 @@ def build_all_animations(
         BONE_SHIN_R: (0, 0, -4),
     }
     bow_deep = _merge(stand_neat, {
-        BONE_HIPS: (16, 0, 0),
-        BONE_SPINE: (30, 0, 0),
-        BONE_HEAD: (18, 0, 0),
-        BONE_ARM_L: (10, 0, -44),
-        BONE_ARM_R: (10, 0, 44),
+        BONE_HIPS: (10, 0, 0),
+        BONE_SPINE: (18, 0, 0),
+        BONE_HEAD: (16, 0, 0),
+        BONE_ARM_L: (8, 0, -44),
+        BONE_ARM_R: (8, 0, 44),
     })
     clips["bow"] = _make_clip(bone_node_indices, [
         (0.0, stand_neat, (0.0, 0.0, 0.0)),
-        (0.55, bow_deep, (0.0, -0.015, 0.02)),
-        (1.15, bow_deep, (0.0, -0.015, 0.02)),
+        (0.55, bow_deep, (0.0, -0.015, -0.04)),
+        (1.15, bow_deep, (0.0, -0.015, -0.04)),
         (1.75, stand_neat, (0.0, 0.0, 0.0)),
     ])
 
@@ -620,9 +620,9 @@ def build_all_animations(
 
     # 13. BLOQUEO / DEFENSA
     block_a = {
-        BONE_HIPS: (8, -18, 0),
-        BONE_SPINE: (10, 14, 0),
-        BONE_HEAD: (8, 4, 0),
+        BONE_HIPS: (4, -18, 0),
+        BONE_SPINE: (6, 14, 0),
+        BONE_HEAD: (4, 4, 0),
         BONE_ARM_L: (-72, -46, -12),
         BONE_FOREARM_L: (-86, -32, 32),
         BONE_ARM_R: (-64, 42, 18),
@@ -633,21 +633,21 @@ def build_all_animations(
         BONE_SHIN_R: (20, 0, 8),
     }
     block_brace = _merge(block_a, {
-        BONE_SPINE: (14, 18, 0),
+        BONE_SPINE: (8, 18, 0),
         BONE_ARM_L: (-78, -50, -8),
         BONE_ARM_R: (-70, 48, 12),
     })
     clips["block"] = _make_clip(bone_node_indices, [
-        (0.0, block_a, (0.0, -0.04, 0.0)),
-        (0.28, block_brace, (0.0, -0.06, -0.04)),
-        (0.75, block_a, (0.0, -0.04, 0.0)),
+        (0.0, block_a, (0.0, -0.04, -0.03)),
+        (0.28, block_brace, (0.0, -0.06, -0.08)),
+        (0.75, block_a, (0.0, -0.04, -0.03)),
     ])
 
-    # 14. AGOTADO / CANSADO
+    # 14. AGOTADO / CANSADO (hunched safely without leaning forward into opponent)
     exh_a = {
-        BONE_HIPS: (20, 0, 0),
-        BONE_SPINE: (32, 0, 0),
-        BONE_HEAD: (18, 0, 0),
+        BONE_HIPS: (12, 0, 0),
+        BONE_SPINE: (18, 0, 0),
+        BONE_HEAD: (16, 0, 0),
         BONE_ARM_L: (-42, 0, -32),
         BONE_FOREARM_L: (-12, 0, -8),
         BONE_ARM_R: (-42, 0, 32),
@@ -658,40 +658,40 @@ def build_all_animations(
         BONE_SHIN_R: (32, 0, 4),
     }
     exh_b = _merge(exh_a, {
-        BONE_SPINE: (24, 0, 0),
+        BONE_SPINE: (13, 0, 0),
         BONE_HEAD: (10, 0, 0),
         BONE_SHOULDER_L: (0, 0, 8),
         BONE_SHOULDER_R: (0, 0, -8),
     })
     clips["exhausted"] = _make_clip(bone_node_indices, [
-        (0.0, exh_a, (0.0, -0.05, 0.0)),
-        (0.55, exh_b, (0.0, -0.03, 0.0)),
-        (1.10, exh_a, (0.0, -0.05, 0.0)),
+        (0.0, exh_a, (0.0, -0.05, -0.04)),
+        (0.55, exh_b, (0.0, -0.03, -0.04)),
+        (1.10, exh_a, (0.0, -0.05, -0.04)),
     ])
 
-    # 15. ESQUIVE / RAPIDEZ
+    # 15. ESQUIVE / RAPIDEZ (sidestep/slip sideways & slightly back — never clips opponent!)
     dodge_a = {
-        BONE_HIPS: (28, -22, -10),
-        BONE_SPINE: (26, 16, -6),
-        BONE_HEAD: (-28, 12, 10),
+        BONE_HIPS: (12, -22, -12),
+        BONE_SPINE: (10, 16, -8),
+        BONE_HEAD: (-10, 12, 10),
         BONE_ARM_L: (-52, -30, -18),
         BONE_FOREARM_L: (-70, -18, 16),
         BONE_ARM_R: (38, 20, -24),
         BONE_FOREARM_R: (-30, 12, -10),
-        BONE_THIGH_L: (-52, 12, 16),
-        BONE_SHIN_L: (62, 0, -6),
-        BONE_THIGH_R: (42, -10, -14),
-        BONE_SHIN_R: (22, 0, 6),
+        BONE_THIGH_L: (-48, 12, 16),
+        BONE_SHIN_L: (56, 0, -6),
+        BONE_THIGH_R: (36, -10, -14),
+        BONE_SHIN_R: (20, 0, 6),
     }
     dodge_b = _merge(dodge_a, {
-        BONE_HIPS: (24, -18, -14),
-        BONE_THIGH_L: (-44, 12, 18),
-        BONE_SHIN_L: (52, 0, -6),
+        BONE_HIPS: (10, -18, -16),
+        BONE_THIGH_L: (-40, 12, 18),
+        BONE_SHIN_L: (48, 0, -6),
     })
     clips["dodge"] = _make_clip(bone_node_indices, [
-        (0.0, dodge_a, (0.0, -0.08, 0.04)),
-        (0.25, dodge_b, (0.14, -0.06, 0.14)),
-        (0.55, dodge_a, (0.0, -0.08, 0.04)),
+        (0.0, dodge_a, (0.02, -0.07, -0.05)),
+        (0.25, dodge_b, (0.18, -0.05, -0.08)),
+        (0.55, dodge_a, (0.02, -0.07, -0.05)),
     ])
 
     # 16. ORGULLOSO

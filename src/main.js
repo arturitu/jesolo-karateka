@@ -8,41 +8,39 @@ const canvas = document.getElementById('scene-canvas');
 // Scene & Renderer (Bright Daytime Sky + Clean Concrete Floor)
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xcce6ff);
-scene.fog = new THREE.Fog(0xdceeff, 36, 95);
+scene.fog = new THREE.Fog(0xdceeff, 26, 75);
 
-// Fixed Isometric Camera (narrow FOV for crisp isometric feel, zoomable & lightly pannable)
-const camera = new THREE.PerspectiveCamera(28, window.innerWidth / window.innerHeight, 0.1, 200);
-camera.position.set(2.2, 3.9, 5.8);
+// Fixed close isometric camera (rotation & zoom locked; smooth ground panning across the crowd)
+const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.1, 180);
+camera.position.set(1.35, 2.35, 3.25);
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.NoToneMapping;
 
-// Fixed isometric angle: rotation disabled, smooth constrained pan + zoom enabled
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.enableRotate = false;
+controls.enableZoom = false; // Fixed close isometric zoom
 controls.enablePan = true;
-controls.screenSpacePanning = false; // Pan parallel to the concrete ground
-controls.panSpeed = 0.85;
+controls.screenSpacePanning = false;
+controls.panSpeed = 1.1;
 controls.target.set(0, 0.55, 0);
-controls.minDistance = 2.6;
-controls.maxDistance = 42.0;
 controls.mouseButtons = {
   LEFT: THREE.MOUSE.PAN,
-  MIDDLE: THREE.MOUSE.DOLLY,
+  MIDDLE: THREE.MOUSE.PAN,
   RIGHT: THREE.MOUSE.PAN,
 };
 controls.touches = {
   ONE: THREE.TOUCH.PAN,
-  TWO: THREE.TOUCH.DOLLY_PAN,
+  TWO: THREE.TOUCH.PAN,
 };
 
-const MAX_PAN_RADIUS = 3.2;
+const MAX_PAN_RADIUS = 13.0;
 
 // Daytime Sky Gradient Dome
 function buildDaySkyDome() {
@@ -80,7 +78,7 @@ function buildDaySkyDome() {
 }
 buildDaySkyDome();
 
-// Bright, near-unlit daytime illumination
+// Bright, near-unlit daytime illumination covering the whole 20-pair crowd
 const ambientLight = new THREE.AmbientLight(0xffffff, 1.55);
 scene.add(ambientLight);
 
@@ -88,20 +86,20 @@ const hemiLight = new THREE.HemisphereLight(0xf4f9ff, 0xd8dce0, 0.95);
 scene.add(hemiLight);
 
 const sunLight = new THREE.DirectionalLight(0xfffdf8, 0.85);
-sunLight.position.set(3.2, 7.0, 3.8);
+sunLight.position.set(8.0, 16.0, 9.0);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.mapSize.set(1024, 1024);
 sunLight.shadow.camera.near = 1;
-sunLight.shadow.camera.far = 18;
-sunLight.shadow.camera.left = -4.0;
-sunLight.shadow.camera.right = 4.0;
-sunLight.shadow.camera.top = 4.0;
-sunLight.shadow.camera.bottom = -4.0;
+sunLight.shadow.camera.far = 42;
+sunLight.shadow.camera.left = -16;
+sunLight.shadow.camera.right = 16;
+sunLight.shadow.camera.top = 16;
+sunLight.shadow.camera.bottom = -16;
 sunLight.shadow.bias = -0.0005;
-sunLight.shadow.radius = 4;
+sunLight.shadow.radius = 3;
 scene.add(sunLight);
 
-// Clean Architectural Concrete Floor (no rings or UI markers)
+// Clean Architectural Concrete Floor
 function createConcreteTexture() {
   const size = 512;
   const c = document.createElement('canvas');
@@ -148,33 +146,19 @@ floor.receiveShadow = true;
 scene.add(floor);
 
 // ---------------------------------------------------------------------------
-// Organic Close-Quarters Combat Simulation (Zero UI — Pure Visual Storytelling)
+// 20-Pair Autonomous & Click-Interactive Combat Crowd
 // ---------------------------------------------------------------------------
 
-const BASE_X = 0.62; // Close punch range without giant chibi heads clipping
+const PAIR_COUNT = 20;
+const PAIR_HALF_DIST = 0.72; // Close punch range with zero head overlap!
 const MAX_HP = 3;
 
 const ATTACK_MOVES = ['kiai_attack', 'fury_combat'];
 const DEFENSE_MOVES = ['block', 'dodge', 'focus', 'taunt'];
+const QUIET_MOVES = ['block', 'dodge', 'taunt', 'focus', 'proud', 'meditation', 'bow'];
 
 function pick(arr) {
   return arr[Math.floor(Math.random() * arr.length)];
-}
-
-const fighters = [];
-let redState = null;
-let blueState = null;
-let matchOver = false;
-let exchangeTimers = [];
-
-function clearTimers() {
-  for (const id of exchangeTimers) clearTimeout(id);
-  exchangeTimers = [];
-}
-
-function schedule(fn, ms) {
-  const id = setTimeout(fn, ms);
-  exchangeTimers.push(id);
 }
 
 function getStanceForHp(hp) {
@@ -182,174 +166,258 @@ function getStanceForHp(hp) {
   return Math.random() < 0.25 ? 'focus' : 'idle';
 }
 
-function resetMatch() {
-  clearTimers();
-  matchOver = false;
-  redState.hp = MAX_HP;
-  blueState.hp = MAX_HP;
-  redState.targetX = -BASE_X;
-  blueState.targetX = BASE_X;
+class PairMatch {
+  constructor(template, { x, z, pairYaw, autoPlay = true }) {
+    this.group = new THREE.Group();
+    this.group.position.set(x, 0, z);
+    this.group.rotation.y = pairYaw;
+    scene.add(this.group);
 
-  // Respectful bow to open the new round, then settle into fighting stance
-  redState.instance.playAnimation('bow', { fadeDuration: 0.18 });
-  blueState.instance.playAnimation('bow', { fadeDuration: 0.18 });
+    // Slight 3/4 turn toward camera (~52° instead of 90° profile) so both faces are clearly visible!
+    const faceCameraTurn = 0.28 + Math.random() * 0.06;
+    const redInst = template.spawn({ team: 'red', name: 'KaratekaRed' });
+    redInst.root.position.set(-PAIR_HALF_DIST, 0, 0);
+    redInst.root.rotation.y = Math.PI * faceCameraTurn;
+    redInst.update(Math.random() * 0.9);
+    this.group.add(redInst.root);
 
-  schedule(() => {
-    redState.instance.playAnimation('idle', { fadeDuration: 0.22 });
-    blueState.instance.playAnimation('idle', { fadeDuration: 0.22 });
-  }, 1150);
-}
+    const blueInst = template.spawn({ team: 'blue', name: 'KaratekaBlue' });
+    blueInst.root.position.set(PAIR_HALF_DIST, 0, 0);
+    blueInst.root.rotation.y = -Math.PI * faceCameraTurn;
+    blueInst.update(Math.random() * 0.9);
+    this.group.add(blueInst.root);
 
-function resolveHit(attacker, defender, attackAnim) {
-  defender.hp = Math.max(0, defender.hp - 1);
+    this.red = { instance: redInst, side: -1, hp: MAX_HP, targetX: -PAIR_HALF_DIST, pair: this };
+    this.blue = { instance: blueInst, side: 1, hp: MAX_HP, targetX: PAIR_HALF_DIST, pair: this };
+    this.matchOver = false;
+    this.timers = [];
+    this.nextAutoExchange = autoPlay ? (1.2 + Math.random() * 4.2) : Infinity;
 
-  // Subtle physical lunge + knockback
-  attacker.targetX = attacker.side * (BASE_X - 0.14);
-  defender.targetX = defender.side * (BASE_X + 0.16);
+    // Give background crowd variety right from the first frame
+    if (autoPlay && Math.random() < 0.45) {
+      redInst.playAnimation(pick(['idle', 'focus', 'block', 'taunt', 'proud']), { fadeDuration: 0 });
+      blueInst.playAnimation(pick(['idle', 'focus', 'block', 'taunt', 'meditation']), { fadeDuration: 0 });
+    }
+  }
 
-  attacker.instance.playAnimation(attackAnim, { fadeDuration: 0.12 });
+  clearTimers() {
+    for (const id of this.timers) clearTimeout(id);
+    this.timers = [];
+  }
 
-  // Impact reaction timed to the punch landing
-  schedule(() => {
-    const reactAnim = defender.hp === 0
-      ? 'hit_damage'
-      : (Math.random() < 0.72 ? 'hit_damage' : 'shock');
-    defender.instance.playAnimation(reactAnim, { fadeDuration: 0.08 });
-  }, 200);
+  schedule(fn, ms) {
+    const id = setTimeout(fn, ms);
+    this.timers.push(id);
+  }
 
-  if (defender.hp === 0) {
-    // KO! Natural transition to Victory vs Defeated
-    matchOver = true;
-    schedule(() => {
-      attacker.targetX = attacker.side * BASE_X;
-      defender.targetX = defender.side * (BASE_X + 0.12);
-      attacker.instance.playAnimation('victory', { fadeDuration: 0.2 });
-      defender.instance.playAnimation('defeated', { fadeDuration: 0.25 });
-    }, 820);
+  resetMatch() {
+    this.clearTimers();
+    this.matchOver = false;
+    this.red.hp = MAX_HP;
+    this.blue.hp = MAX_HP;
+    this.red.targetX = -PAIR_HALF_DIST;
+    this.blue.targetX = PAIR_HALF_DIST;
 
-    // Winner occasionally strikes a proud pose after celebrating
-    schedule(() => {
-      if (matchOver) {
-        attacker.instance.playAnimation('proud', { fadeDuration: 0.3 });
+    this.red.instance.playAnimation('bow', { fadeDuration: 0.18 });
+    this.blue.instance.playAnimation('bow', { fadeDuration: 0.18 });
+
+    this.schedule(() => {
+      this.red.instance.playAnimation('idle', { fadeDuration: 0.22 });
+      this.blue.instance.playAnimation('idle', { fadeDuration: 0.22 });
+    }, 1150);
+  }
+
+  resolveHit(attacker, defender, attackAnim) {
+    defender.hp = Math.max(0, defender.hp - 1);
+
+    // Subtle lunge + knockback keeping giant heads safely apart
+    attacker.targetX = attacker.side * (PAIR_HALF_DIST - 0.08);
+    defender.targetX = defender.side * (PAIR_HALF_DIST + 0.14);
+
+    attacker.instance.playAnimation(attackAnim, { fadeDuration: 0.12 });
+
+    this.schedule(() => {
+      const reactAnim = defender.hp === 0
+        ? 'hit_damage'
+        : (Math.random() < 0.72 ? 'hit_damage' : 'shock');
+      defender.instance.playAnimation(reactAnim, { fadeDuration: 0.08 });
+    }, 200);
+
+    if (defender.hp === 0) {
+      this.matchOver = true;
+      this.schedule(() => {
+        attacker.targetX = attacker.side * PAIR_HALF_DIST;
+        defender.targetX = defender.side * (PAIR_HALF_DIST + 0.10);
+        attacker.instance.playAnimation('victory', { fadeDuration: 0.2 });
+        defender.instance.playAnimation('defeated', { fadeDuration: 0.25 });
+      }, 820);
+
+      this.schedule(() => {
+        if (this.matchOver) {
+          attacker.instance.playAnimation('proud', { fadeDuration: 0.3 });
+        }
+      }, 2600);
+      return;
+    }
+
+    this.schedule(() => {
+      attacker.targetX = attacker.side * PAIR_HALF_DIST;
+      defender.targetX = defender.side * PAIR_HALF_DIST;
+      attacker.instance.playAnimation(getStanceForHp(attacker.hp), { fadeDuration: 0.24 });
+      defender.instance.playAnimation(getStanceForHp(defender.hp), { fadeDuration: 0.24 });
+    }, 1050);
+  }
+
+  triggerExchange(initiator) {
+    if (this.matchOver) {
+      this.resetMatch();
+      return;
+    }
+
+    this.clearTimers();
+    const opponent = initiator === this.red ? this.blue : this.red;
+    const initIsAttack = Math.random() < 0.62;
+    const oppIsAttack = Math.random() < 0.52;
+
+    if (initIsAttack && oppIsAttack) {
+      if (Math.random() < 0.55) {
+        this.resolveHit(initiator, opponent, pick(ATTACK_MOVES));
+      } else {
+        this.resolveHit(opponent, initiator, pick(ATTACK_MOVES));
       }
-    }, 2600);
-    return;
+      return;
+    }
+
+    if (initIsAttack && !oppIsAttack) {
+      const defMove = pick(DEFENSE_MOVES);
+      const hitConnects = defMove === 'taunt' || defMove === 'focus'
+        ? Math.random() < 0.75
+        : Math.random() < 0.32;
+
+      if (hitConnects) {
+        this.resolveHit(initiator, opponent, pick(ATTACK_MOVES));
+      } else {
+        initiator.targetX = initiator.side * (PAIR_HALF_DIST - 0.06);
+        opponent.targetX = opponent.side * (PAIR_HALF_DIST + (defMove === 'dodge' ? 0.12 : 0.04));
+        initiator.instance.playAnimation(pick(ATTACK_MOVES), { fadeDuration: 0.12 });
+        opponent.instance.playAnimation(defMove, { fadeDuration: 0.10 });
+
+        this.schedule(() => {
+          initiator.targetX = initiator.side * PAIR_HALF_DIST;
+          opponent.targetX = opponent.side * PAIR_HALF_DIST;
+          initiator.instance.playAnimation(getStanceForHp(initiator.hp), { fadeDuration: 0.22 });
+          opponent.instance.playAnimation(
+            defMove === 'dodge' ? 'proud' : getStanceForHp(opponent.hp),
+            { fadeDuration: 0.22 },
+          );
+        }, 950);
+      }
+      return;
+    }
+
+    if (!initIsAttack && oppIsAttack) {
+      const defMove = pick(DEFENSE_MOVES);
+      const hitConnects = defMove === 'taunt' || defMove === 'focus'
+        ? Math.random() < 0.72
+        : Math.random() < 0.35;
+
+      if (hitConnects) {
+        this.resolveHit(opponent, initiator, pick(ATTACK_MOVES));
+      } else {
+        opponent.targetX = opponent.side * (PAIR_HALF_DIST - 0.06);
+        initiator.targetX = initiator.side * (PAIR_HALF_DIST + (defMove === 'dodge' ? 0.12 : 0.04));
+        opponent.instance.playAnimation(pick(ATTACK_MOVES), { fadeDuration: 0.12 });
+        initiator.instance.playAnimation(defMove, { fadeDuration: 0.10 });
+
+        this.schedule(() => {
+          initiator.targetX = initiator.side * PAIR_HALF_DIST;
+          opponent.targetX = opponent.side * PAIR_HALF_DIST;
+          opponent.instance.playAnimation(getStanceForHp(opponent.hp), { fadeDuration: 0.22 });
+          initiator.instance.playAnimation(
+            defMove === 'dodge' ? 'proud' : getStanceForHp(initiator.hp),
+            { fadeDuration: 0.22 },
+          );
+        }, 950);
+      }
+      return;
+    }
+
+    const m1 = pick(QUIET_MOVES);
+    const m2 = pick(QUIET_MOVES);
+    initiator.targetX = initiator.side * PAIR_HALF_DIST;
+    opponent.targetX = opponent.side * PAIR_HALF_DIST;
+    initiator.instance.playAnimation(m1, { fadeDuration: 0.18 });
+    opponent.instance.playAnimation(m2, { fadeDuration: 0.18 });
+
+    this.schedule(() => {
+      initiator.instance.playAnimation(getStanceForHp(initiator.hp), { fadeDuration: 0.24 });
+      opponent.instance.playAnimation(getStanceForHp(opponent.hp), { fadeDuration: 0.24 });
+    }, 1150);
   }
 
-  // Recover back to fighting stance (or dizzy/exhausted if down to 1 HP!)
-  schedule(() => {
-    attacker.targetX = attacker.side * BASE_X;
-    defender.targetX = defender.side * BASE_X;
-    attacker.instance.playAnimation(getStanceForHp(attacker.hp), { fadeDuration: 0.24 });
-    defender.instance.playAnimation(getStanceForHp(defender.hp), { fadeDuration: 0.24 });
-  }, 1050);
+  update(dt) {
+    for (const f of [this.red, this.blue]) {
+      f.instance.update(dt);
+      f.instance.root.position.x = THREE.MathUtils.lerp(
+        f.instance.root.position.x,
+        f.targetX,
+        Math.min(1, dt * 10),
+      );
+    }
+
+    if (Number.isFinite(this.nextAutoExchange)) {
+      this.nextAutoExchange -= dt;
+      if (this.nextAutoExchange <= 0) {
+        this.triggerExchange(Math.random() < 0.5 ? this.red : this.blue);
+        this.nextAutoExchange = this.matchOver
+          ? (3.6 + Math.random() * 2.0)
+          : (2.2 + Math.random() * 3.8);
+      }
+    }
+  }
 }
 
-function triggerExchange(clickedFighterState) {
-  if (!redState || !blueState) return;
+const pairs = [];
+const fighterByInstance = new Map();
+const clickableRoots = [];
 
-  if (matchOver) {
-    resetMatch();
-    return;
-  }
+// Generate 20 clean non-overlapping pair positions across the concrete courtyard
+function generatePairPositions(count) {
+  const spots = [{ x: 0, z: 0, pairYaw: 0.14 }]; // Featured center pair facing camera
+  const minDist = 2.65;
+  let attempts = 0;
 
-  clearTimers();
-  const initiator = clickedFighterState;
-  const opponent = initiator === redState ? blueState : redState;
+  while (spots.length < count && attempts < 2000) {
+    attempts++;
+    const x = (Math.random() * 2 - 1) * 11.5;
+    const z = (Math.random() * 2 - 1) * 9.5;
+    if (Math.hypot(x, z) > 12.2) continue;
 
-  // Each fighter randomly rolls an attack or defense/mindgame action
-  const initIsAttack = Math.random() < 0.62;
-  const oppIsAttack = Math.random() < 0.52;
-
-  if (initIsAttack && oppIsAttack) {
-    // Both attack -> clash! Either initiator wins the exchange or opponent counters
-    const initWins = Math.random() < 0.55;
-    if (initWins) {
-      resolveHit(initiator, opponent, pick(ATTACK_MOVES));
-    } else {
-      resolveHit(opponent, initiator, pick(ATTACK_MOVES));
+    let ok = true;
+    for (const s of spots) {
+      if (Math.hypot(x - s.x, z - s.z) < minDist) {
+        ok = false;
+        break;
+      }
     }
-    return;
-  }
-
-  if (initIsAttack && !oppIsAttack) {
-    // Initiator attacks, opponent attempts defense — either cleanly blocked/dodged OR guard broken!
-    const defMove = pick(DEFENSE_MOVES);
-    const hitConnects = defMove === 'taunt' || defMove === 'focus'
-      ? Math.random() < 0.75
-      : Math.random() < 0.32;
-
-    if (hitConnects) {
-      resolveHit(initiator, opponent, pick(ATTACK_MOVES));
-    } else {
-      // Clean block or dodge!
-      initiator.targetX = initiator.side * (BASE_X - 0.12);
-      opponent.targetX = opponent.side * (BASE_X + (defMove === 'dodge' ? 0.14 : 0.04));
-      initiator.instance.playAnimation(pick(ATTACK_MOVES), { fadeDuration: 0.12 });
-      opponent.instance.playAnimation(defMove, { fadeDuration: 0.10 });
-
-      schedule(() => {
-        initiator.targetX = initiator.side * BASE_X;
-        opponent.targetX = opponent.side * BASE_X;
-        initiator.instance.playAnimation(getStanceForHp(initiator.hp), { fadeDuration: 0.22 });
-        opponent.instance.playAnimation(
-          defMove === 'dodge' ? 'proud' : getStanceForHp(opponent.hp),
-          { fadeDuration: 0.22 },
-        );
-      }, 950);
+    if (ok) {
+      // Random pair rotation biased so both faces stay readable from the isometric camera
+      const pairYaw = (Math.random() * 2 - 1) * 0.62;
+      spots.push({ x, z, pairYaw });
     }
-    return;
   }
-
-  if (!initIsAttack && oppIsAttack) {
-    // Initiator defends while opponent attacks — opponent can land a hit or get blocked/dodged!
-    const defMove = pick(DEFENSE_MOVES);
-    const hitConnects = defMove === 'taunt' || defMove === 'focus'
-      ? Math.random() < 0.72
-      : Math.random() < 0.35;
-
-    if (hitConnects) {
-      resolveHit(opponent, initiator, pick(ATTACK_MOVES));
-    } else {
-      opponent.targetX = opponent.side * (BASE_X - 0.12);
-      initiator.targetX = initiator.side * (BASE_X + (defMove === 'dodge' ? 0.14 : 0.04));
-      opponent.instance.playAnimation(pick(ATTACK_MOVES), { fadeDuration: 0.12 });
-      initiator.instance.playAnimation(defMove, { fadeDuration: 0.10 });
-
-      schedule(() => {
-        initiator.targetX = initiator.side * BASE_X;
-        opponent.targetX = opponent.side * BASE_X;
-        opponent.instance.playAnimation(getStanceForHp(opponent.hp), { fadeDuration: 0.22 });
-        initiator.instance.playAnimation(
-          defMove === 'dodge' ? 'proud' : getStanceForHp(initiator.hp),
-          { fadeDuration: 0.22 },
-        );
-      }, 950);
-    }
-    return;
-  }
-
-  // Both pick defense / mindgame (block, dodge, taunt, focus, meditation, bow, proud)
-  const quietMoves = ['block', 'dodge', 'taunt', 'focus', 'proud', 'meditation', 'bow'];
-  const m1 = pick(quietMoves);
-  const m2 = pick(quietMoves);
-  initiator.targetX = initiator.side * BASE_X;
-  opponent.targetX = opponent.side * BASE_X;
-  initiator.instance.playAnimation(m1, { fadeDuration: 0.18 });
-  opponent.instance.playAnimation(m2, { fadeDuration: 0.18 });
-
-  schedule(() => {
-    initiator.instance.playAnimation(getStanceForHp(initiator.hp), { fadeDuration: 0.24 });
-    opponent.instance.playAnimation(getStanceForHp(opponent.hp), { fadeDuration: 0.24 });
-  }, 1150);
+  return spots;
 }
 
 // ---------------------------------------------------------------------------
-// Pointer Raycasting (Click Fighter to Trigger Exchange, Drag to Pan)
+// Pointer Raycasting (Click Any Fighter in Any Pair, Drag to Pan)
 // ---------------------------------------------------------------------------
 
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
+const hitSphere = new THREE.Sphere(new THREE.Vector3(), 0.62);
+const hitWorldPos = new THREE.Vector3();
+const hitPoint = new THREE.Vector3();
 let pointerDownPos = { x: 0, y: 0 };
 
 function getHitFighterState(clientX, clientY) {
@@ -358,15 +426,23 @@ function getHitFighterState(clientX, clientY) {
   pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
 
-  const roots = fighters.map((f) => f.instance.root);
-  const hits = raycaster.intersectObjects(roots, true);
-  for (const hit of hits) {
-    const inst = hit.object.userData?.karateka;
-    if (inst) {
-      return fighters.find((f) => f.instance === inst) ?? null;
+  let closest = null;
+  let closestDistSq = Infinity;
+
+  for (const pair of pairs) {
+    for (const fighter of [pair.red, pair.blue]) {
+      fighter.instance.root.getWorldPosition(hitWorldPos);
+      hitSphere.center.set(hitWorldPos.x, hitWorldPos.y + 0.72, hitWorldPos.z);
+      if (raycaster.ray.intersectSphere(hitSphere, hitPoint)) {
+        const dSq = camera.position.distanceToSquared(hitPoint);
+        if (dSq < closestDistSq) {
+          closestDistSq = dSq;
+          closest = fighter;
+        }
+      }
     }
   }
-  return null;
+  return closest;
 }
 
 canvas.addEventListener('pointerdown', (e) => {
@@ -379,21 +455,25 @@ canvas.addEventListener('pointermove', (e) => {
 });
 
 canvas.addEventListener('pointerup', (e) => {
-  // Ignore pan drags
   const dx = e.clientX - pointerDownPos.x;
   const dy = e.clientY - pointerDownPos.y;
   if (Math.hypot(dx, dy) > 6) return;
 
   const hit = getHitFighterState(e.clientX, e.clientY);
   if (hit) {
-    triggerExchange(hit);
+    hit.pair.triggerExchange(hit);
+    // Pause auto-play briefly on the pair you just clicked so you stay in control
+    if (Number.isFinite(hit.pair.nextAutoExchange)) {
+      hit.pair.nextAutoExchange = 4.5;
+    }
   }
 });
 
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'Space') {
+  if (e.code === 'Space' && pairs.length > 0) {
     e.preventDefault();
-    triggerExchange(Math.random() < 0.5 ? redState : blueState);
+    const p = pairs[0];
+    p.triggerExchange(Math.random() < 0.5 ? p.red : p.blue);
   }
 });
 
@@ -404,26 +484,26 @@ window.addEventListener('resize', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Bootstrap
+// Bootstrap: Load Shared GLB Template Once & Spawn 20 Pairs (40 Karatekas!)
 // ---------------------------------------------------------------------------
 
 async function init() {
   const template = await KaratekaTemplate.load('./');
+  const spots = generatePairPositions(PAIR_COUNT);
 
-  const redInst = template.spawn({ team: 'red', name: 'KaratekaRed' });
-  redInst.root.position.set(-BASE_X, 0, 0);
-  redInst.root.rotation.y = Math.PI * 0.44; // Facing Blue closely
-  scene.add(redInst.root);
-
-  const blueInst = template.spawn({ team: 'blue', name: 'KaratekaBlue' });
-  blueInst.root.position.set(BASE_X, 0, 0);
-  blueInst.root.rotation.y = -Math.PI * 0.44; // Facing Red closely
-  blueInst.update(0.38);
-  scene.add(blueInst.root);
-
-  redState = { instance: redInst, side: -1, hp: MAX_HP, targetX: -BASE_X };
-  blueState = { instance: blueInst, side: 1, hp: MAX_HP, targetX: BASE_X };
-  fighters.push(redState, blueState);
+  spots.forEach((spot, idx) => {
+    // Center pair waits for your clicks (no surprise auto-play); the other 19 pairs spar organically!
+    const pair = new PairMatch(template, {
+      x: spot.x,
+      z: spot.z,
+      pairYaw: spot.pairYaw,
+      autoPlay: idx > 0,
+    });
+    pairs.push(pair);
+    fighterByInstance.set(pair.red.instance, pair.red);
+    fighterByInstance.set(pair.blue.instance, pair.blue);
+    clickableRoots.push(pair.red.instance.root, pair.blue.instance.root);
+  });
 }
 
 init().catch((err) => {
@@ -432,26 +512,18 @@ init().catch((err) => {
 
 // Render loop
 const clock = new THREE.Clock();
-const prevTarget = new THREE.Vector3();
 
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
 
-  for (const f of fighters) {
-    f.instance.update(dt);
-    // Smooth physical lunge / knockback interpolation along X
-    f.instance.root.position.x = THREE.MathUtils.lerp(
-      f.instance.root.position.x,
-      f.targetX,
-      Math.min(1, dt * 10),
-    );
+  for (const p of pairs) {
+    p.update(dt);
   }
 
-  prevTarget.copy(controls.target);
   controls.update();
 
-  // Gently clamp panning radius so the fighters never get lost off-screen
+  // Gently clamp panning radius across the 20-pair courtyard
   const panLen = Math.hypot(controls.target.x, controls.target.z);
   if (panLen > MAX_PAN_RADIUS) {
     const scale = MAX_PAN_RADIUS / panLen;
